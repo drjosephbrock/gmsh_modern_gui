@@ -3911,6 +3911,13 @@ static void opacity_cb(Fl_Widget *w, void *data)
   drawContext::global()->draw();
 }
 
+// the redraw is usually done by the quick access popup menu
+static void toolbar_toggle_cb(Fl_Widget *w, void *data)
+{
+  quick_access_cb(w, data);
+  drawContext::global()->draw();
+}
+
 static const toolbarItem toolbar_items[] = {
   {ICON_OPEN, "Open", file_open_merge_cb, "open"},
   {ICON_SAVE, "Save mesh", mesh_save_cb, nullptr},
@@ -3924,21 +3931,21 @@ static const toolbarItem toolbar_items[] = {
   {"Z", "Set +Z or -Z (Shift) view (Alt+z)", status_xyz1p_cb, "z", nullptr,
    fl_rgb_color(60, 155, 230)},
   {nullptr},
-  {ICON_POINTS, "Show geometry points (Alt+p)", quick_access_cb,
+  {ICON_POINTS, "Show geometry points (Alt+p)", toolbar_toggle_cb,
    "geometry_points", [] { return CTX::instance()->geom.points != 0; }},
-  {ICON_CURVES, "Show geometry curves (Alt+l)", quick_access_cb,
+  {ICON_CURVES, "Show geometry curves (Alt+l)", toolbar_toggle_cb,
    "geometry_curves", [] { return CTX::instance()->geom.curves != 0; }},
-  {ICON_SURFACES, "Show geometry surfaces (Alt+s)", quick_access_cb,
+  {ICON_SURFACES, "Show geometry surfaces (Alt+s)", toolbar_toggle_cb,
    "geometry_surfaces", [] { return CTX::instance()->geom.surfaces != 0; }},
   {TOOLBAR_OPACITY, "Opacity of geometry surfaces", opacity_cb},
   {nullptr},
   {ICON_MESH1D, "Mesh curves (1)", mesh_1d_cb, nullptr},
   {ICON_MESH2D, "Mesh surfaces (2)", mesh_2d_cb, nullptr},
   {ICON_MESH3D, "Mesh volumes (3)", mesh_3d_cb, nullptr},
-  {ICON_MESH_EDGES, "Show surface mesh edges (Alt+Shift+s)", quick_access_cb,
+  {ICON_MESH_EDGES, "Show surface mesh edges (Alt+Shift+s)", toolbar_toggle_cb,
    "mesh_surface_edges",
    [] { return CTX::instance()->mesh.surfaceEdges != 0; }},
-  {ICON_MESH_FACES, "Show surface mesh faces (Alt+Shift+d)", quick_access_cb,
+  {ICON_MESH_FACES, "Show surface mesh faces (Alt+Shift+d)", toolbar_toggle_cb,
    "mesh_surface_faces",
    [] { return CTX::instance()->mesh.surfaceFaces != 0; }},
   {nullptr},
