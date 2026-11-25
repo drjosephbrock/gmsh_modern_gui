@@ -4,6 +4,10 @@
 // Please report all issues on https://gitlab.onelab.info/gmsh/gmsh/issues.
 
 #include "GmshConfig.h"
+#if defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h>
+#endif
+#include <algorithm>
 #include <sstream>
 #include <string.h>
 #include <FL/Fl.H>
@@ -155,7 +159,7 @@ static void simple_right_box_draw(int x, int y, int w, int h, Fl_Color c)
 {
   fl_color(c);
   fl_rectf(x, y, w, h);
-  fl_color(FL_DARK2);
+  fl_color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.18F));
   fl_line(x + w - 1, y, x + w - 1, y + h);
 }
 
@@ -163,7 +167,7 @@ static void simple_top_box_draw(int x, int y, int w, int h, Fl_Color c)
 {
   fl_color(c);
   fl_rectf(x, y, w, h);
-  fl_color(FL_DARK2);
+  fl_color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.18F));
   fl_line(x, y, x + w, y);
 }
 
@@ -371,64 +375,145 @@ static void gamepad_handler(void *data)
   }
 }
 
+// Flat rounded boxes. The corners are painted in the background color, as FLTK
+// does not repaint what lies below a widget when the widget is redrawn.
+
+static void flat_box(int x, int y, int w, int h, Fl_Color fill, Fl_Color border)
+{
+  const int r = std::min(5, std::min(w, h) / 2);
+  fl_color(FL_BACKGROUND_COLOR);
+  fl_rectf(x, y, w, h);
+  Fl::set_box_color(fill);
+#if FL_API_VERSION >= 10400
+  fl_rounded_rectf(x, y, w, h, r);
+#else
+  fl_rectf(x, y, w, h);
+#endif
+  if(fill == border) return;
+  Fl::set_box_color(border);
+#if FL_API_VERSION >= 10400
+  fl_rounded_rect(x, y, w, h, r);
+#else
+  fl_rect(x, y, w, h);
+#endif
+}
+
+static Fl_Color flat_shade(Fl_Color c, float weight)
+{
+  return fl_color_average(FL_FOREGROUND_COLOR, c, weight);
+}
+
+static void flat_up_box(int x, int y, int w, int h, Fl_Color c)
+{
+  // buttons with the default color would be invisible without relief; only
+  // outline larger widgets (tabs, menus)
+  if(c == FL_BACKGROUND_COLOR && h > 2 * BH)
+    flat_box(x, y, w, h, c, flat_shade(c, 0.18F));
+  else if(c == FL_BACKGROUND_COLOR)
+    flat_box(x, y, w, h, flat_shade(c, 0.13F), flat_shade(c, 0.13F));
+  else
+    flat_box(x, y, w, h, c, c);
+}
+
+static void flat_down_box(int x, int y, int w, int h, Fl_Color c)
+{
+  // pressed button (as opposed to the frame of a text field or a group)
+  if(c == FL_BACKGROUND_COLOR && h <= 2 * BH) c = flat_shade(c, 0.28F);
+  flat_box(x, y, w, h, c, flat_shade(c, 0.18F));
+}
+
+static void flat_frame(int x, int y, int w, int h, Fl_Color c)
+{
+  Fl::set_box_color(flat_shade(FL_BACKGROUND_COLOR, 0.18F));
+#if FL_API_VERSION >= 10400
+  fl_rounded_rect(x, y, w, h, std::min(5, std::min(w, h) / 2));
+#else
+  fl_rect(x, y, w, h);
+#endif
+}
+
+static bool systemIsDark()
+{
+  bool dark = false;
+#if defined(__APPLE__)
+  // only defined when the dark appearance is selected
+  CFPropertyListRef style = CFPreferencesCopyAppValue(
+    CFSTR("AppleInterfaceStyle"), kCFPreferencesCurrentApplication);
+  if(style) {
+    dark = CFGetTypeID(style) == CFStringGetTypeID() &&
+           CFEqual(style, CFSTR("Dark"));
+    CFRelease(style);
+  }
+#endif
+  return dark;
+}
+
 void FlGui::applyColorScheme(bool redraw)
 {
-  static int first = true;
-  int N = 4 + FL_NUM_GRAY;
-  static std::vector<unsigned char> r(N, 0), g(N, 0), b(N, 0);
+  bool dark = CTX::instance()->guiColorScheme == 1 ||
+              (CTX::instance()->guiColorScheme == 0 && systemIsDark());
+  CTX::instance()->guiDark = dark;
 
-  if(first) {
-    // store default (OS-dependent) interface colors:
-    Fl::get_system_colors();
-    Fl::get_color(FL_BACKGROUND_COLOR, r[0], g[0], b[0]);
-    Fl::get_color(FL_BACKGROUND2_COLOR, r[1], g[1], b[1]);
-    Fl::get_color(FL_FOREGROUND_COLOR, r[2], g[2], b[2]);
-    Fl::get_color(FL_SELECTION_COLOR, r[3], g[3], b[3]);
+  Fl::get_system_colors();
+  if(dark) {
+    Fl::background(40, 40, 40);
+    Fl::background2(28, 28, 28);
+    Fl::foreground(232, 232, 232);
+    // linear ramp, with the same background color
     for(int i = 0; i < FL_NUM_GRAY; i++) {
-      Fl::get_color(fl_gray_ramp(i), r[4 + i], g[4 + i], b[4 + i]);
-    }
-  }
-
-  if(CTX::instance()->guiColorScheme == 1) { // dark mode
-    Fl::set_color(FL_BACKGROUND_COLOR, 20, 20, 20);
-    Fl::set_color(FL_BACKGROUND2_COLOR, 70, 70, 70);
-    Fl::set_color(FL_FOREGROUND_COLOR, 220, 220, 220);
-    for(int i = 0; i < FL_NUM_GRAY; i++) {
-      double min = 0., max = 70.;
-      int d = (int)(min + i * (max - min) / (FL_NUM_GRAY - 1.));
+      int d = i * 40 / (FL_GRAY - FL_GRAY0);
       Fl::set_color(fl_gray_ramp(i), d, d, d);
     }
-    Fl::set_color(FL_SELECTION_COLOR, 200, 200, 200);
   }
-  else if(!first && available() && CTX::instance()->guiColorScheme == 0) {
-    // retore default colors (only if not calling the routine from the
-    // constructor)
-    Fl::set_color(FL_BACKGROUND_COLOR, r[0], g[0], b[0]);
-    Fl::set_color(FL_BACKGROUND2_COLOR, r[1], g[1], b[1]);
-    Fl::set_color(FL_FOREGROUND_COLOR, r[2], g[2], b[2]);
-    for(int i = 0; i < FL_NUM_GRAY; i++) {
-      Fl::set_color(fl_gray_ramp(i), r[4 + i], g[4 + i], b[4 + i]);
-    }
-    Fl::set_color(FL_SELECTION_COLOR, r[3], g[3], b[3]);
+  else {
+    Fl::background(236, 236, 236);
+    Fl::background2(255, 255, 255);
+    Fl::foreground(30, 30, 30);
   }
+  Fl::set_color(FL_SELECTION_COLOR, 10, 122, 255);
+  Fl_Tooltip::color(FL_BACKGROUND2_COLOR);
+  Fl_Tooltip::textcolor(FL_FOREGROUND_COLOR);
 
-  first = false;
-
-  // also change default box type here (to thin versions)
-  Fl::set_boxtype(FL_UP_BOX, FL_THIN_UP_BOX);
-  Fl::set_boxtype(FL_DOWN_BOX, FL_THIN_DOWN_BOX);
-  Fl::set_boxtype(FL_UP_FRAME, FL_THIN_UP_FRAME);
-  Fl::set_boxtype(FL_DOWN_FRAME, FL_THIN_DOWN_FRAME);
+  if(CTX::instance()->guiTheme.empty()) {
+    for(Fl_Boxtype b : {FL_UP_BOX, FL_THIN_UP_BOX, FL_EMBOSSED_BOX})
+      Fl::set_boxtype(b, flat_up_box, 1, 1, 2, 2);
+    for(Fl_Boxtype b : {FL_DOWN_BOX, FL_THIN_DOWN_BOX, FL_ENGRAVED_BOX})
+      Fl::set_boxtype(b, flat_down_box, 1, 1, 2, 2);
+    for(Fl_Boxtype b : {FL_UP_FRAME, FL_DOWN_FRAME, FL_THIN_UP_FRAME,
+                        FL_THIN_DOWN_FRAME, FL_ENGRAVED_FRAME,
+                        FL_EMBOSSED_FRAME})
+      Fl::set_boxtype(b, flat_frame, 1, 1, 2, 2);
+  }
+  else {
+    // thin versions of the default boxes
+    Fl::set_boxtype(FL_UP_BOX, FL_THIN_UP_BOX);
+    Fl::set_boxtype(FL_DOWN_BOX, FL_THIN_DOWN_BOX);
+    Fl::set_boxtype(FL_UP_FRAME, FL_THIN_UP_FRAME);
+    Fl::set_boxtype(FL_DOWN_FRAME, FL_THIN_DOWN_FRAME);
+  }
 
   // thinner scrollbars
   Fl::scrollbar_size(std::max(10, FL_NORMAL_SIZE));
 
   if(redraw && available()) {
+    for(std::size_t i = 0; i < graph.size(); i++) graph[i]->updateToolbar(true);
     updateViews(true, true);
     for(Fl_Window *win = Fl::first_window(); win; win = Fl::next_window(win)) {
       win->redraw();
     }
   }
+}
+
+// FLTK 1.5 dereferences the current tooltip widget when the mouse enters a tooltip
+// window, even if the tooltip has just been discarded
+static void (*default_tooltip_enter)(Fl_Widget *w) = nullptr;
+
+static void safe_tooltip_enter(Fl_Widget *w)
+{
+  if(w && w->as_window() && w->as_window()->tooltip_window() &&
+     !Fl_Tooltip::current())
+    return;
+  default_tooltip_enter(w);
 }
 
 static void default_error_handler(const char *fmt, ...)
@@ -505,6 +590,12 @@ FlGui::FlGui(int argc, char **argv, bool quitShouldExit,
 
   // make sure a global drawing context is setup
   if(!drawContext::global()) drawContext::setGlobal(new drawContextFltk);
+
+#if defined(__APPLE__)
+  // system font for the interface and the (default) graphics font
+  Fl::set_font(FL_HELVETICA, ".AppleSystemUIFont");
+  Fl::set_font(FL_HELVETICA_BOLD, ".AppleSystemUIFontBold");
+#endif
 
   // set default font size
   FL_NORMAL_SIZE = drawContext::global()->getFontSize();
@@ -617,6 +708,13 @@ FlGui::FlGui(int argc, char **argv, bool quitShouldExit,
   physicalContext = new physicalContextWindow(CTX::instance()->deltaFontSize);
   onelabContext = new onelabContextWindow(CTX::instance()->deltaFontSize);
   help = new helpWindow();
+
+  // FLTK sets its own function once, when the first tooltip is assigned: replace
+  // it now that widgets with tooltips exist
+  if(Fl_Tooltip::enter != safe_tooltip_enter) {
+    default_tooltip_enter = Fl_Tooltip::enter;
+    Fl_Tooltip::enter = safe_tooltip_enter;
+  }
 
   // draw
   for(std::size_t i = 0; i < graph.size(); i++)
@@ -1010,7 +1108,7 @@ int FlGui::testGlobalShortcuts(int event)
   }
   else if(Fl::test_shortcut(FL_ALT + 's')) {
     opt_geometry_surfaces(0, GMSH_SET | GMSH_GUI,
-                          !opt_geometry_surfaces(0, GMSH_GET, 0));
+                          opt_geometry_surfaces(0, GMSH_GET, 0) ? 0 : 2);
     status = 2;
   }
   else if(Fl::test_shortcut(FL_ALT + 'v')) {
@@ -1348,7 +1446,7 @@ void FlGui::setLastStatus(int col)
   if(Msg::GetThreadNum() > 0) return;
   for(std::size_t i = 0; i < graph.size(); i++) {
     if(col >= 0 && graph[0]->getMessageHeight() < FL_NORMAL_SIZE) {
-      if(CTX::instance()->guiColorScheme) // dark
+      if(CTX::instance()->guiDark)
         graph[i]->getProgress()->color(col);
       else
         graph[i]->getProgress()->labelcolor(col);

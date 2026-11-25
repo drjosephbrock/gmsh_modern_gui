@@ -12,6 +12,8 @@
 #include "SBoundingBox3d.h"
 #include "GmshMessage.h"
 #include "StringUtils.h"
+#include "PView.h"
+#include "PViewOptions.h"
 
 static void drawEntityLabel(drawContext *ctx, GEntity *e, double x, double y,
                             double z, double offset)
@@ -215,7 +217,20 @@ public:
       }
       else {
         glBegin(GL_LINE_STRIP);
-        for(int i = 0; i < N; i++) {
+        // when shading surfaces, use the discretization of the curve in the
+        // surface triangulation (if any), so that curves match the facets
+        std::size_t numSTL = 0;
+        if(CTX::instance()->geom.surfaces &&
+           CTX::instance()->geom.surfaceType > 1)
+          numSTL = e->stl_vertices_xyz.size();
+        for(std::size_t i = 0; numSTL > 1 && i < numSTL; i++) {
+          double x = e->stl_vertices_xyz[i].x();
+          double y = e->stl_vertices_xyz[i].y();
+          double z = e->stl_vertices_xyz[i].z();
+          _ctx->transform(x, y, z);
+          glVertex3d(x, y, z);
+        }
+        for(int i = 0; numSTL < 2 && i < N; i++) {
           double t = t_min + (double)i / (double)(N - 1) * (t_max - t_min);
           GPoint p = e->point(t);
           double x = p.x(), y = p.y(), z = p.z();
@@ -264,6 +279,22 @@ public:
 class drawGFace {
 private:
   drawContext *_ctx;
+  bool _visibleViews;
+  // should the surface be drawn, or would it compete with a mesh or a view?
+  bool _show(GFace *f, bool select)
+  {
+    if(f->getSelection() > 1) return true;
+    int mode = CTX::instance()->geom.surfaces;
+    if(!mode || f->getSelection()) return mode;
+    // still allow to pick surfaces hidden by a mesh if explicitly asked
+    if(select && mode == 1) return true;
+    bool shaded = CTX::instance()->geom.surfaceType > 1;
+    bool meshed = CTX::instance()->mesh.draw && f->getNumMeshElements();
+    // the faces of the mesh replace the shaded surface
+    if(shaded && meshed && CTX::instance()->mesh.surfaceFaces) return false;
+    if(mode == 1) return true;
+    return !_visibleViews && !(meshed && CTX::instance()->mesh.surfaceEdges);
+  }
   void _drawVertexArray(VertexArray *va, bool useNormalArray,
                         int forceColor = 0, unsigned int color = 0)
   {
@@ -298,7 +329,21 @@ private:
       glLightModelf(GL_LIGHT_MODEL_TWO_SIDE, GL_FALSE);
       glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     }
+    bool transparent =
+      (CTX::instance()->geom.surfaceType > 1 && forceColor &&
+       CTX::instance()->unpackAlpha(color) < 255);
+    if(transparent) {
+      // curves and points are drawn first; don't write the depth so that all
+      // the layers are blended
+      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+      glEnable(GL_BLEND);
+      glDepthMask(GL_FALSE);
+    }
     glDrawArrays(GL_TRIANGLES, 0, va->getNumVertices());
+    if(transparent) {
+      glDepthMask(GL_TRUE);
+      glDisable(GL_BLEND);
+    }
     glDisable(GL_POLYGON_OFFSET_FILL);
     glDisable(GL_LIGHTING);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -308,7 +353,11 @@ private:
   }
 
 public:
-  drawGFace(drawContext *ctx) : _ctx(ctx) {}
+  drawGFace(drawContext *ctx) : _ctx(ctx), _visibleViews(false)
+  {
+    for(std::size_t i = 0; i < PView::list.size(); i++)
+      if(PView::list[i]->getOptions()->visible) _visibleViews = true;
+  }
   void operator()(GFace *f)
   {
     if(!f->getVisibility()) return;
@@ -349,23 +398,43 @@ public:
     else
       glLightModelf(GL_LIGHT_MODEL_TWO_SIDE, GL_FALSE);
 
-    if((CTX::instance()->geom.surfaces || f->getSelection() > 1) &&
-       CTX::instance()->geom.surfaceType > 0)
-      f->fillVertexArray();
+    bool show = _show(f, select);
+    bool cross = show;
+    if(show && CTX::instance()->geom.surfaceType > 0) {
+      // fall back to crosses for surfaces that cannot be triangulated, but not
+      // when surfaces are only shown automatically
+      cross = !f->fillVertexArray() &&
+              (CTX::instance()->geom.surfaces == 1 || f->getSelection());
+    }
 
-    if(((CTX::instance()->geom.surfaces || f->getSelection() > 1) &&
-        CTX::instance()->geom.surfaceType == 0) ||
+    if(cross ||
        CTX::instance()->geom.surfaceLabels || CTX::instance()->geom.normals)
       f->buildRepresentationCross();
 
-    if(CTX::instance()->geom.surfaces || f->getSelection() > 1) {
+    if(show) {
       if(CTX::instance()->geom.surfaceType > 0 && f->va_geom_triangles) {
         bool selected = false;
         if(f->getSelection()) selected = true;
+        unsigned int col = CTX::instance()->color.geom.selection;
+        double opacity = CTX::instance()->geom.surfaceType > 1 && !selected ?
+                           CTX::instance()->geom.surfaceOpacity : 1.;
+        if(opacity < 1.) {
+          col = f->useColor() ? f->getColor() :
+                                CTX::instance()->color.geom.surface;
+          col = CTX::instance()->packColor(CTX::instance()->unpackRed(col),
+                                           CTX::instance()->unpackGreen(col),
+                                           CTX::instance()->unpackBlue(col),
+                                           (int)(CTX::instance()->unpackAlpha(col) * opacity));
+        }
         _drawVertexArray(f->va_geom_triangles, CTX::instance()->geom.light,
-                         selected, CTX::instance()->color.geom.selection);
+                         selected || opacity < 1.,
+                         col);
       }
-      else {
+      else if(cross) {
+        // the default surface color is too light for thin lines
+        if(!f->getSelection() && !f->useColor() &&
+           !CTX::instance()->geom.highlightOrphans)
+          glColor4ubv((GLubyte *)&CTX::instance()->color.fg);
         glEnable(GL_LINE_STIPPLE);
         glLineStipple(1, 0x0F0F);
         gl2psEnable(GL2PS_LINE_STIPPLE);

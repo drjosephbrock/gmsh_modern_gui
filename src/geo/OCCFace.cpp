@@ -495,10 +495,14 @@ bool OCCFace::buildSTLTriangulation(bool force)
   if(stl_triangles.size() && !force) return true;
   stl_vertices_uv.clear();
   stl_vertices_xyz.clear();
+  stl_normals.clear();
   stl_triangles.clear();
+  // don't retry at each redraw
+  if(_stlFailed && !force) return GFace::buildSTLTriangulation(force);
   if(!model()->getOCCInternals()->makeFaceSTL(
        _s, stl_vertices_uv, stl_vertices_xyz, stl_normals, stl_triangles)) {
     Msg::Info("OpenCASCADE triangulation of surface %d failed", tag());
+    _stlFailed = true;
     // try the default algorithm in GFace
     return GFace::buildSTLTriangulation(force);
   }

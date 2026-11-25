@@ -20,6 +20,7 @@ typedef unsigned long intptr_t;
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Return_Button.H>
 #include "GmshConfig.h"
+#include "accentWidgets.h"
 #include "FlGui.h"
 #include "drawContext.h"
 #include "visibilityWindow.h"
@@ -1265,7 +1266,7 @@ visibilityWindow::visibilityWindow(int deltaFontSize)
                           "Visibility");
   win->box(GMSH_WINDOW_BOX);
 
-  Fl_Tabs *o = new Fl_Tabs(WB, WB, width - 2 * WB, height - 3 * WB - BH);
+  Fl_Tabs *o = new accentTabs(WB, WB, width - 2 * WB, height - 3 * WB - BH);
   {
     Fl_Group *g = new Fl_Group(WB, WB + BH, width - 2 * WB,
                                height - 3 * WB - 2 * BH, "List");
@@ -1359,7 +1360,7 @@ visibilityWindow::visibilityWindow(int deltaFontSize)
     o->resizable(search);
     o->end();
 
-    Fl_Return_Button *b1 = new Fl_Return_Button(
+    Fl_Return_Button *b1 = new accentButton(
       width - 2 * WB - w3, height - 2 * BH - 3 * WB, w3, BH, "Apply");
     b1->callback(visibility_browser_apply_cb);
 
@@ -1387,7 +1388,7 @@ visibilityWindow::visibilityWindow(int deltaFontSize)
                     "Create tree browser anyway?");
     tree_create->callback(build_tree_cb);
 
-    Fl_Return_Button *b1 = new Fl_Return_Button(
+    Fl_Return_Button *b1 = new accentButton(
       width - 1 * CC - 2 * WB, height - 2 * BH - 3 * WB, CC, BH, "Apply");
     b1->callback(visibility_tree_apply_cb);
 

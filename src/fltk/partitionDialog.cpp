@@ -20,6 +20,7 @@
 #include <FL/Fl_Group.H>
 #include <FL/Fl_Box.H>
 #include "GmshConfig.h"
+#include "accentWidgets.h"
 #include "GmshDefines.h"
 #include "GmshMessage.h"
 #include "FlGui.h"
@@ -430,7 +431,7 @@ void partition_dialog()
     // Partition Button [2]
     {
       Fl_Return_Button *const o =
-        new Fl_Return_Button(w - (WB + BB), y, BB, BH, "Partition");
+        new accentButton(w - (WB + BB), y, BB, BH, "Partition");
       o->callback((Fl_Callback *)partition_partition_cb, &dlg);
     }
     y += BH + WB;

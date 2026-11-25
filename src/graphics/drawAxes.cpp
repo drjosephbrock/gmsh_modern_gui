@@ -3,6 +3,7 @@
 // See the LICENSE.txt file in the Gmsh root directory for license information.
 // Please report all issues on https://gitlab.onelab.info/gmsh/gmsh/issues.
 
+#include <algorithm>
 #include <string>
 #include <iostream>
 #include "GmshGlobal.h"
@@ -371,6 +372,7 @@ void drawContext::drawSmallAxes()
   fix2dCoordinates(&cx, &cy);
 
   double xx, xy, yx, yy, zx, zy;
+  double depth[3]; // along the axis pointing out of the screen
 
   if(CTX::instance()->camera) {
     glMatrixMode(GL_MODELVIEW);
@@ -389,6 +391,7 @@ void drawContext::drawSmallAxes()
     yy = l * fvViewMatrix[5];
     zx = l * fvViewMatrix[8];
     zy = l * fvViewMatrix[9];
+    for(int i = 0; i < 3; i++) depth[i] = fvViewMatrix[4 * i + 2];
     ///
 
     ///
@@ -400,21 +403,51 @@ void drawContext::drawSmallAxes()
     yy = l * rot[5];
     zx = l * rot[8];
     zy = l * rot[9];
+    for(int i = 0; i < 3; i++) depth[i] = rot[4 * i + 2];
   }
-  glLineWidth((float)CTX::instance()->lineWidth);
-  gl2psLineWidth((float)(CTX::instance()->lineWidth *
-                         CTX::instance()->print.epsLineWidthFactor));
-  glColor4ubv((GLubyte *)&CTX::instance()->color.smallAxes);
+  const double tip[3][2] = {{xx, xy}, {yx, yy}, {zx, zy}};
+  const unsigned char col[3][3] = {{214, 60, 60}, {56, 150, 62}, {45, 105, 215}};
+  const char *label[3] = {"X", "Y", "Z"};
 
-  glBegin(GL_LINES);
-  glVertex2d(cx, cy);
-  glVertex2d(cx + xx, cy + xy);
-  glVertex2d(cx, cy);
-  glVertex2d(cx + yx, cy + yy);
-  glVertex2d(cx, cy);
-  glVertex2d(cx + zx, cy + zy);
-  glEnd();
-  drawString("X", cx + xx + o, cy + xy + o, 0.);
-  drawString("Y", cx + yx + o, cy + yy + o, 0.);
-  drawString("Z", cx + zx + o, cy + zy + o, 0.);
+  // draw the axes from back to front
+  int order[3] = {0, 1, 2};
+  std::sort(order, order + 3,
+            [&depth](int i, int j) { return depth[i] < depth[j]; });
+
+  float width = (float)(2. * CTX::instance()->lineWidth);
+  glLineWidth((float)(width * highResolutionPixelFactor()));
+  gl2psLineWidth((float)(width * CTX::instance()->print.epsLineWidthFactor));
+
+  for(int k = 0; k < 3; k++) {
+    int i = order[k];
+    double dx = tip[i][0], dy = tip[i][1];
+    glColor3ubv(col[i]);
+    glBegin(GL_LINES);
+    glVertex2d(cx, cy);
+    glVertex2d(cx + 0.8 * dx, cy + 0.8 * dy);
+    glEnd();
+    // silhouette of the cone, i.e. its base (a disk seen at an angle) and its
+    // lateral surface
+    double len = sqrt(dx * dx + dy * dy);
+    double ux = len ? dx / len : 1., uy = len ? dy / len : 0.;
+    double rad = 0.1 * l;
+    double bx = cx + 0.72 * dx, by = cy + 0.72 * dy;
+    glBegin(GL_TRIANGLES);
+    glVertex2d(cx + dx, cy + dy);
+    glVertex2d(bx - rad * uy, by + rad * ux);
+    glVertex2d(bx + rad * uy, by - rad * ux);
+    glEnd();
+    glBegin(GL_TRIANGLE_FAN);
+    glVertex2d(bx, by);
+    for(int j = 0; j <= 24; j++) {
+      double t = 2. * M_PI * j / 24.;
+      double a = rad * fabs(depth[i]) * cos(t), b = rad * sin(t);
+      glVertex2d(bx + a * ux - b * uy, by + a * uy + b * ux);
+    }
+    glEnd();
+  }
+
+  glColor4ubv((GLubyte *)&CTX::instance()->color.smallAxes);
+  for(int i = 0; i < 3; i++)
+    drawString(label[i], cx + 1.1 * tip[i][0] + o, cy + 1.1 * tip[i][1] + o, 0.);
 }

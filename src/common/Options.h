@@ -407,6 +407,7 @@ double opt_geometry_reparam_on_face_robust(OPT_ARGS_NUM);
 double opt_geometry_curve_width(OPT_ARGS_NUM);
 double opt_geometry_curve_sel_width(OPT_ARGS_NUM);
 double opt_geometry_curve_type(OPT_ARGS_NUM);
+double opt_geometry_surface_opacity(OPT_ARGS_NUM);
 double opt_geometry_surface_type(OPT_ARGS_NUM);
 double opt_geometry_volume_type(OPT_ARGS_NUM);
 double opt_geometry_light(OPT_ARGS_NUM);

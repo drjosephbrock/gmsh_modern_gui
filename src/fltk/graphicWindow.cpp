@@ -23,6 +23,11 @@ typedef unsigned long intptr_t;
 #include <FL/fl_ask.H>
 #include <FL/filename.H>
 #include <FL/Fl_Tree.H>
+#if FL_API_VERSION >= 10400
+#include <FL/Fl_SVG_Image.H>
+#include <FL/Fl_Slider.H>
+#include "toolbarIcons.h"
+#endif
 #include "FlGui.h"
 #include "mainWindow.h"
 #include "paletteWindow.h"
@@ -42,6 +47,7 @@ typedef unsigned long intptr_t;
 #include "onelabContextWindow.h"
 #include "onelabGroup.h"
 #include "messageBrowser.h"
+#include "scriptEditor.h"
 #include "gmshLocalNetworkClient.h"
 #include "fileDialogs.h"
 #include "extraDialogs.h"
@@ -715,6 +721,8 @@ static void file_delete_cb(Fl_Widget *w, void *data)
 
 void file_quit_cb(Fl_Widget *w, void *data)
 {
+  if(!FlGui::instance()->graph[0]->canCloseEditor()) return;
+
   // save persistent info to disk
   if(CTX::instance()->sessionSave) {
     PrintOptions(
@@ -795,12 +803,26 @@ void help_about_cb(Fl_Widget *w, void *data)
   FlGui::instance()->help->about->show();
 }
 
-static void geometry_edit_cb(Fl_Widget *w, void *data)
+void edit_script(const std::string &fileName)
 {
+  if(CTX::instance()->editor.empty()) {
+    FlGui::instance()->graph[0]->showEditor(fileName);
+    return;
+  }
   std::string prog = FixWindowsPath(CTX::instance()->editor);
   // allow white space in file name
-  std::string file = "\"" + FixWindowsPath(GModel::current()->getFileName()) + "\"";
+  std::string file = "\"" + FixWindowsPath(fileName) + "\"";
   SystemCall(ReplaceSubString("%s", file, prog));
+}
+
+static void show_hide_editor_cb(Fl_Widget *w, void *data)
+{
+  FlGui::instance()->graph[0]->showHideEditor();
+}
+
+static void geometry_edit_cb(Fl_Widget *w, void *data)
+{
+  edit_script(GModel::current()->getFileName());
 }
 
 void onelab_reload_cb(Fl_Widget *w, void *data)
@@ -2915,6 +2937,7 @@ static Fl_Menu_Item bar_table[] = {
 #endif
     {"S&tatistics",      FL_CTRL+'i', (Fl_Callback *)statistics_cb, nullptr},
     {"M&essage Console", FL_CTRL+'l', (Fl_Callback *)show_hide_message_cb, nullptr},
+    {"Scr&ipt Editor",   FL_CTRL+'k', (Fl_Callback *)show_hide_editor_cb, nullptr},
     {nullptr},
   {"&Window", 0, nullptr, nullptr, FL_SUBMENU},
     {"New Window", 0, (Fl_Callback *)file_window_cb, (void*)"new", FL_MENU_DIVIDER},
@@ -2988,6 +3011,7 @@ static Fl_Menu_Item sysbar_table[] = {
 #endif
     {"Statistics",      FL_META+'i', (Fl_Callback *)statistics_cb, nullptr},
     {"Message Console", FL_META+'l', (Fl_Callback *)show_hide_message_cb, nullptr},
+    {"Script Editor",   FL_META+'k', (Fl_Callback *)show_hide_editor_cb, nullptr},
     {nullptr},
   {"Window", 0, nullptr, nullptr, FL_SUBMENU},
     {"New Window", 0, (Fl_Callback *)file_window_cb, (void*)"new", FL_MENU_DIVIDER},
@@ -3105,6 +3129,15 @@ void status_xyz1p_cb(Fl_Widget *w, void *data)
         ctx->setQuaternionFromEulerAngles();
       }
     }
+    else if(!strcmp(str, "iso")) {
+      // isometric view, Z-axis pointing up (not available in camera mode)
+      if(!CTX::instance()->camera) {
+        ctx->r[0] = -54.736;
+        ctx->r[1] = 0.;
+        ctx->r[2] = -45.;
+        ctx->setQuaternionFromEulerAngles();
+      }
+    }
     else if(!strcmp(str, "1:1")) {
       // if Shift is pressed, reset bounding box around visible
       // entities
@@ -3201,7 +3234,7 @@ void quick_access_cb(Fl_Widget *w, void *data)
                         !opt_geometry_curves(0, GMSH_GET, 0));
   else if(what == "geometry_surfaces")
     opt_geometry_surfaces(0, GMSH_SET | GMSH_GUI,
-                          !opt_geometry_surfaces(0, GMSH_GET, 0));
+                          opt_geometry_surfaces(0, GMSH_GET, 0) ? 0 : 2);
   else if(what == "geometry_volumes")
     opt_geometry_volumes(0, GMSH_SET | GMSH_GUI,
                          !opt_geometry_volumes(0, GMSH_GET, 0));
@@ -3856,13 +3889,238 @@ public:
   }
 };
 
+// Toolbar of the main window (the icons require SVG support, i.e. FLTK 1.4)
+
+#if FL_API_VERSION >= 10400
+
+struct toolbarItem {
+  const char *icon; // inner part of the SVG, or a text label
+  const char *tooltip;
+  Fl_Callback *callback;
+  const char *data;
+  bool (*state)(); // for toggle buttons
+  Fl_Color color; // for text labels
+};
+
+#define TOOLBAR_OPACITY "opacity"
+
+static void opacity_cb(Fl_Widget *w, void *data)
+{
+  opt_geometry_surface_opacity(0, GMSH_SET | GMSH_GUI,
+                               ((Fl_Slider *)w)->value());
+  drawContext::global()->draw();
+}
+
+static const toolbarItem toolbar_items[] = {
+  {ICON_OPEN, "Open", file_open_merge_cb, "open"},
+  {ICON_SAVE, "Save mesh", mesh_save_cb, nullptr},
+  {nullptr},
+  {ICON_FIT, "Reset scale and translation (Alt+1)", status_xyz1p_cb, "1:1"},
+  {ICON_ISO, "Set isometric view", status_xyz1p_cb, "iso"},
+  {"X", "Set +X or -X (Shift) view (Alt+x)", status_xyz1p_cb, "x", nullptr,
+   fl_rgb_color(224, 82, 82)},
+  {"Y", "Set +Y or -Y (Shift) view (Alt+y)", status_xyz1p_cb, "y", nullptr,
+   fl_rgb_color(76, 175, 80)},
+  {"Z", "Set +Z or -Z (Shift) view (Alt+z)", status_xyz1p_cb, "z", nullptr,
+   fl_rgb_color(60, 155, 230)},
+  {nullptr},
+  {ICON_POINTS, "Show geometry points (Alt+p)", quick_access_cb,
+   "geometry_points", [] { return CTX::instance()->geom.points != 0; }},
+  {ICON_CURVES, "Show geometry curves (Alt+l)", quick_access_cb,
+   "geometry_curves", [] { return CTX::instance()->geom.curves != 0; }},
+  {ICON_SURFACES, "Show geometry surfaces (Alt+s)", quick_access_cb,
+   "geometry_surfaces", [] { return CTX::instance()->geom.surfaces != 0; }},
+  {TOOLBAR_OPACITY, "Opacity of geometry surfaces", opacity_cb},
+  {nullptr},
+  {ICON_MESH1D, "Mesh curves (1)", mesh_1d_cb, nullptr},
+  {ICON_MESH2D, "Mesh surfaces (2)", mesh_2d_cb, nullptr},
+  {ICON_MESH3D, "Mesh volumes (3)", mesh_3d_cb, nullptr},
+  {ICON_MESH_EDGES, "Show surface mesh edges (Alt+Shift+s)", quick_access_cb,
+   "mesh_surface_edges",
+   [] { return CTX::instance()->mesh.surfaceEdges != 0; }},
+  {ICON_MESH_FACES, "Show surface mesh faces (Alt+Shift+d)", quick_access_cb,
+   "mesh_surface_faces",
+   [] { return CTX::instance()->mesh.surfaceFaces != 0; }},
+  {nullptr},
+  {ICON_CLIP, "Clipping", clip_cb, nullptr},
+  {ICON_VISIBILITY, "Visibility", visibility_cb, nullptr},
+  {ICON_STATISTICS, "Statistics", statistics_cb, nullptr},
+  {ICON_OPTIONS, "Options", general_options_cb, nullptr},
+};
+
+static Fl_Color toolbarColor()
+{
+  return fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.03F);
+}
+
+class toolbarButton : public Fl_Button {
+private:
+  const toolbarItem &_item;
+  bool _isIcon;
+
+public:
+  toolbarButton(int x, int y, int s, const toolbarItem &item)
+    : Fl_Button(x, y, s, s), _item(item), _isIcon(item.icon[0] == '<')
+  {
+    tooltip(item.tooltip);
+    callback(item.callback, (void *)item.data);
+    clear_visible_focus(); // keep keyboard shortcuts in the graphic window
+    if(!_isIcon) {
+      label(item.icon);
+      labelfont(FL_HELVETICA_BOLD);
+      labelsize(FL_NORMAL_SIZE + 2);
+      labelcolor(item.color);
+    }
+    tint();
+    sync();
+  }
+  ~toolbarButton() { delete image(); }
+  // (re)create the icon using the current text color
+  void tint()
+  {
+    if(!_isIcon) return;
+    unsigned char r, g, b;
+    Fl::get_color(FL_FOREGROUND_COLOR, r, g, b);
+    char fg[8];
+    snprintf(fg, sizeof(fg), "#%02x%02x%02x", r, g, b);
+    std::string svg = std::string(ICON_BEGIN) + _item.icon + "</svg>";
+    ReplaceSubStringInPlace("currentColor", fg, svg);
+    Fl_SVG_Image *img = new Fl_SVG_Image(nullptr, svg.c_str());
+    img->scale(h() - 10, h() - 10);
+    delete image();
+    image(img);
+    redraw();
+  }
+  void sync()
+  {
+    if(_item.state && value() != (int)_item.state()) value(_item.state());
+  }
+  int handle(int event)
+  {
+    if(event == FL_ENTER || event == FL_LEAVE) redraw();
+    int ret = Fl_Button::handle(event);
+    // a push button that is toggled by its callback
+    if(event == FL_RELEASE) sync();
+    return ret;
+  }
+  void draw()
+  {
+    fl_color(toolbarColor());
+    fl_rectf(x(), y(), w(), h());
+    bool hover = Fl::belowmouse() == this;
+    if(value() || hover) {
+      fl_color(value() ?
+                 fl_color_average(FL_SELECTION_COLOR, FL_BACKGROUND_COLOR, 0.3F) :
+                 fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.15F));
+      fl_rounded_rectf(x(), y(), w(), h(), 5);
+    }
+    draw_label();
+  }
+};
+
+class toolbarSlider : public Fl_Slider {
+public:
+  toolbarSlider(int x, int y, int w, int h, const toolbarItem &item)
+    : Fl_Slider(FL_HOR_SLIDER, x, y, w, h, nullptr)
+  {
+    box(FL_FLAT_BOX); // no border
+    slider_size(0.); // smallest knob, see draw()
+    range(0., 1.);
+    step(0.01);
+    tooltip(item.tooltip);
+    callback(item.callback);
+    when(FL_WHEN_CHANGED);
+    clear_visible_focus(); // keep keyboard shortcuts in the graphic window
+    sync();
+  }
+  void sync() { value(CTX::instance()->geom.surfaceOpacity); }
+  void draw()
+  {
+    const int s = h() / 2 + 1; // knob size used by Fl_Slider::handle()
+    const int xk = x() + (int)(value() * (w() - s) + 0.5);
+    const int yk = y() + (h() - s) / 2, yt = y() + h() / 2 - 2;
+    fl_color(toolbarColor());
+    fl_rectf(x(), y(), w(), h());
+    fl_color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.25F));
+    fl_rounded_rectf(x(), yt, w(), 4, 2);
+    fl_color(FL_SELECTION_COLOR);
+    fl_rounded_rectf(x(), yt, xk - x() + s / 2, 4, 2);
+    fl_color(FL_WHITE);
+    fl_pie(xk, yk, s, s, 0., 360.);
+    fl_color(FL_DARK3);
+    fl_arc(xk, yk, s, s, 0., 360.);
+  }
+};
+
+class toolbarGroup : public Fl_Group {
+public:
+  toolbarGroup(int x, int y, int w, int h) : Fl_Group(x, y, w, h)
+  {
+    resizable(nullptr);
+    const int m = 4, s = h - 2 * m;
+    int xx = x + 2 * m;
+    for(const toolbarItem &item : toolbar_items) {
+      if(item.icon && !strcmp(item.icon, TOOLBAR_OPACITY)) {
+        new toolbarSlider(xx + m, y + m, 2 * s, s, item);
+        xx += 2 * s + 2 * m + 2;
+      }
+      else if(item.icon) {
+        new toolbarButton(xx, y + m, s, item);
+        xx += s + 2;
+      }
+      else {
+        _separators.push_back(xx + m);
+        xx += 2 * m + 2;
+      }
+    }
+    end();
+  }
+  void draw()
+  {
+    if(damage() & ~FL_DAMAGE_CHILD) {
+      fl_color(toolbarColor());
+      fl_rectf(x(), y(), w(), h());
+      fl_color(
+        fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.18F));
+      fl_line(x(), y() + h() - 1, x() + w(), y() + h() - 1);
+      for(int xs : _separators) fl_line(xs, y() + 10, xs, y() + h() - 11);
+      fl_push_clip(x(), y(), w(), h() - 1);
+      draw_children();
+      fl_pop_clip();
+    }
+    else
+      draw_children();
+  }
+
+private:
+  std::vector<int> _separators;
+};
+
+static int toolbarHeight() { return BH + 14; }
+
+static Fl_Group *createToolbar(int y, int w, int h)
+{
+  return new toolbarGroup(0, y, w, h);
+}
+
+#else
+
+static int toolbarHeight() { return 0; }
+static Fl_Group *createToolbar(int, int, int) { return nullptr; }
+
+#endif
+
 graphicWindow::graphicWindow(bool main, int numTiles, bool detachedMenu)
-  : _autoScrollMessages(true)
+  : _autoScrollMessages(true), _editor(nullptr), _editorButt(nullptr),
+    _editorWidth(36 * FL_NORMAL_SIZE)
 {
   int mh = main ? BH : 0; // menu bar height
 #if defined(__APPLE__)
   if(CTX::instance()->systemMenuBar) mh = 0;
 #endif
+  const int by = mh; // menu bar height
+  const int th = main ? toolbarHeight() : 0;
+  mh += th;
   int sh = 2 * FL_NORMAL_SIZE - 3; // status bar height
   int sw = FL_NORMAL_SIZE + 2; // status button width
 
@@ -3930,14 +4188,18 @@ graphicWindow::graphicWindow(bool main, int numTiles, bool detachedMenu)
 #endif
   }
 
+  _toolbar = th ? createToolbar(by, width, th) : nullptr;
+
   // minimum width should be exactly the width of the status bar buttons (see
   // below)
-  _minWidth = 10 + 11 * sw + 1.75 * FL_NORMAL_SIZE;
+  const int ew = main ? sw : 0; // width of the script editor button
+  _minWidth = 10 + 11 * sw + 1.75 * FL_NORMAL_SIZE + ew;
   _minHeight = 100;
   _win->size_range(_minWidth, _minHeight);
 
   // a dummy resizable box that won't eat events
-  dummyBox *resbox = new dummyBox(_minWidth, mh, width - _minWidth, glheight);
+  dummyBox *resbox =
+    new dummyBox(_minWidth, mh, std::max(1, width - _minWidth - ew), glheight);
   _win->resizable(resbox);
 
   // tiled windows (tree menu, opengl, messages)
@@ -4091,19 +4353,32 @@ graphicWindow::graphicWindow(bool main, int numTiles, bool detachedMenu)
 
   for(int i = 0; i < 12; i++) {
     _butt[i]->box(FL_FLAT_BOX);
-    _butt[i]->selection_color(FL_WHITE);
+    _butt[i]->selection_color(FL_SELECTION_COLOR);
     _butt[i]->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
   }
 
   x += 4;
   _label =
-    new mainWindowProgress(x, mh + glheight + mheight + 2, width - x - 2, sht);
+    new mainWindowProgress(x, mh + glheight + mheight + 2, width - x - 2 - ew,
+                           sht);
   _label->box(FL_FLAT_BOX);
   _label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
-  if(CTX::instance()->guiColorScheme)
-    _label->color(FL_BACKGROUND_COLOR, FL_LIGHT3);
-  else
-    _label->color(FL_BACKGROUND_COLOR, FL_DARK2);
+  _label->color(FL_BACKGROUND_COLOR, FL_SELECTION_COLOR);
+
+  if(main) {
+    _editorButt = new Fl_Button(width - ew - 2, mh + glheight + mheight + 2, ew,
+                                sht, "@-2<");
+    _editorButt->callback(show_hide_editor_cb);
+#if defined(__APPLE__)
+    _editorButt->tooltip("Show or collapse the script editor (Cmd+k)");
+#else
+    _editorButt->tooltip("Show or collapse the script editor (Ctrl+k)");
+#endif
+    _editorButt->box(FL_FLAT_BOX);
+    _editorButt->selection_color(FL_SELECTION_COLOR);
+    _editorButt->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    _editorButt->clear_visible_focus();
+  }
 
   _win->position(CTX::instance()->glPosition[0],
                  CTX::instance()->glPosition[1]);
@@ -4139,6 +4414,91 @@ graphicWindow::~graphicWindow()
     _menuwin->clear();
     Fl::delete_widget(_menuwin);
   }
+}
+
+static void editor_resize_cb(int width)
+{
+  FlGui::instance()->graph[0]->setEditorWidth(width);
+}
+
+static void editor_reload_cb()
+{
+  if(CTX::instance()->lock || FlGui::instance()->onelab->isBusy())
+    Msg::Info("I'm busy! Ask me that later...");
+  else
+    geometry_reload_cb(nullptr, nullptr);
+}
+
+static void editor_close_cb() { FlGui::instance()->graph[0]->hideEditor(true); }
+
+bool graphicWindow::canCloseEditor()
+{
+  return !_editor || _editor->canClose();
+}
+
+void graphicWindow::showEditor(const std::string &fileName)
+{
+  if(!_editor) {
+    Fl_Group *current = Fl_Group::current();
+    _win->begin();
+    _editor = new scriptEditor(_win->w(), _tile->y(), _editorWidth, _tile->h(),
+                               editor_resize_cb, editor_reload_cb,
+                               editor_close_cb);
+    _editor->hide();
+    _win->end();
+    Fl_Group::current(current);
+  }
+  if(!_editor->open(fileName)) return;
+  if(!_editor->visible()) {
+    _editor->show();
+    setEditorWidth(_editorWidth);
+    _editorButt->label("@-2>");
+  }
+  _editor->focus();
+}
+
+void graphicWindow::hideEditor(bool forget)
+{
+  if(!_editor || !_editor->visible()) return;
+  _editor->hide();
+  if(forget) _editor->forget();
+  setEditorWidth(0);
+  _editorButt->label("@-2<");
+  Fl::focus(gl[0]);
+}
+
+void graphicWindow::showHideEditor()
+{
+  if(_editor && _editor->visible())
+    hideEditor();
+  else if(_editor && _editor->fileName().size())
+    showEditor(_editor->fileName());
+  else
+    showEditor(GModel::current()->getFileName());
+}
+
+void graphicWindow::setEditorWidth(int width)
+{
+  if(!_editor) return;
+  if(width) {
+    // leave some space for the menu and the graphics
+    int menu = (_onelab && !_menuwin) ? _onelab->w() : 0;
+    width = std::min(width, _win->w() - menu - 100);
+    width = std::max(width, 20 * FL_NORMAL_SIZE);
+    _editor->resize(_win->w() - width, _tile->y(), width, _tile->h());
+    _editorWidth = width;
+  }
+  int left = _win->w() - width;
+  int height = getMessageHeight();
+  _tile->resize(_tile->x(), _tile->y(), left, _tile->h());
+  if(_browser && getMessageHeight() != height) setMessageHeight(height);
+  // keep the width of the editor fixed when the window is resized
+  Fl_Widget *r = _win->resizable();
+  int right = std::min(left, _editorButt->x());
+  r->resize(r->x(), r->y(), std::max(1, right - r->x()), r->h());
+  _win->init_sizes();
+  _win->size_range(_minWidth + width, _minHeight);
+  _win->redraw();
 }
 
 void graphicWindow::setTitle(const std::string &str)
@@ -4346,6 +4706,24 @@ void graphicWindow::setAnimButtons(int mode)
   }
 }
 
+void graphicWindow::updateToolbar(bool colors)
+{
+#if FL_API_VERSION >= 10400
+  if(!_toolbar) return;
+  for(int i = 0; i < _toolbar->children(); i++) {
+    toolbarSlider *s = dynamic_cast<toolbarSlider *>(_toolbar->child(i));
+    if(s) {
+      s->sync();
+      if(colors) s->redraw();
+    }
+    toolbarButton *b = dynamic_cast<toolbarButton *>(_toolbar->child(i));
+    if(!b) continue;
+    if(colors) b->tint();
+    b->sync();
+  }
+#endif
+}
+
 void graphicWindow::checkAnimButtons()
 {
   bool play = false;
@@ -4398,6 +4776,7 @@ int graphicWindow::getGlHeight()
 {
   int h = _win->h() - _bottom->h(); // yes, ignore message browser
   if(_bar) h -= _bar->h();
+  if(_toolbar) h -= _toolbar->h();
   return h;
 }
 
@@ -4414,6 +4793,7 @@ void graphicWindow::setGlHeight(int h)
 {
   int hh = h + _bottom->h();
   if(_bar) hh += _bar->h();
+  if(_toolbar) hh += _toolbar->h();
   if(hh == _win->h()) return;
   _win->size(_win->w(), std::max(hh, _minHeight));
   _win->redraw();

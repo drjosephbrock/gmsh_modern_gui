@@ -15,6 +15,7 @@ typedef unsigned long intptr_t;
 #include <FL/Fl_Scroll.H>
 #include <FL/Fl_Color_Chooser.H>
 #include <FL/fl_ask.H>
+#include "accentWidgets.h"
 #include "GmshDefines.h"
 #include "GmshMessage.h"
 #include "FlGui.h"
@@ -345,12 +346,10 @@ void general_options_ok_cb(Fl_Widget *w, void *data)
   opt_general_heavy_visualization(0, GMSH_SET, o->general.butt[20]->value());
 #endif
 
-  if(opt_general_gui_color_scheme(0, GMSH_GET, 0) !=
-     o->general.butt[21]->value()) {
-    opt_general_gui_color_scheme(0, GMSH_SET, o->general.butt[21]->value());
-    opt_general_color_scheme(0, GMSH_SET | GMSH_GUI,
-                             o->general.butt[21]->value() ? 3. : 1.);
-  }
+  // keep following the system appearance until the user explicitly changes it
+  if(CTX::instance()->guiDark != (o->general.butt[21]->value() != 0))
+    opt_general_gui_color_scheme(0, GMSH_SET,
+                                 o->general.butt[21]->value() ? 1. : 2.);
 
   opt_general_tooltips(0, GMSH_SET, o->general.butt[13]->value());
   opt_general_confirm_overwrite(0, GMSH_SET, o->general.butt[14]->value());
@@ -465,7 +464,9 @@ static void geometry_options_ok_cb(Fl_Widget *w, void *data)
 
   opt_geometry_points(0, GMSH_SET, o->geo.butt[0]->value());
   opt_geometry_curves(0, GMSH_SET, o->geo.butt[1]->value());
-  opt_geometry_surfaces(0, GMSH_SET, o->geo.butt[2]->value());
+  // don't lose the automatic mode (2) when changing other options
+  if(!opt_geometry_surfaces(0, GMSH_GET, 0) != !o->geo.butt[2]->value())
+    opt_geometry_surfaces(0, GMSH_SET, o->geo.butt[2]->value());
   opt_geometry_volumes(0, GMSH_SET, o->geo.butt[3]->value());
   opt_geometry_point_labels(0, GMSH_SET, o->geo.butt[4]->value());
   opt_geometry_curve_labels(0, GMSH_SET, o->geo.butt[5]->value());
@@ -504,6 +505,8 @@ static void geometry_options_ok_cb(Fl_Widget *w, void *data)
   opt_geometry_offset1(0, GMSH_SET, o->geo.value[14]->value());
   opt_geometry_offset2(0, GMSH_SET, o->geo.value[18]->value());
   opt_geometry_num_sub_edges(0, GMSH_SET, o->geo.value[19]->value());
+
+  opt_geometry_surface_opacity(0, GMSH_SET, o->geo.value[21]->value());
 
   opt_geometry_point_type(0, GMSH_SET, o->geo.choice[0]->value());
   opt_geometry_curve_type(0, GMSH_SET, o->geo.choice[1]->value());
@@ -1381,7 +1384,7 @@ optionWindow::optionWindow(int deltaFontSize)
   browser->callback(options_browser_cb);
   browser->value(1);
 
-  redraw = new Fl_Return_Button(WB, height - BH - WB, L - WB, BH, "Redraw");
+  redraw = new accentButton(WB, height - BH - WB, L - WB, BH, "Redraw");
   redraw->callback(redraw_cb);
 
   width -= L;
@@ -1390,7 +1393,7 @@ optionWindow::optionWindow(int deltaFontSize)
   // General options
   general.group = new Fl_Group(L, 0, width, height, "General Options");
   {
-    Fl_Tabs *o = new Fl_Tabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
+    Fl_Tabs *o = new accentTabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
     {
       Fl_Group *o = new Fl_Group(L + WB, WB + BH, width - 2 * WB,
                                  height - 2 * WB - BH, "General");
@@ -1576,7 +1579,7 @@ optionWindow::optionWindow(int deltaFontSize)
       Fl_Button *b2 = new Fl_Button(L + 2 * WB, 2 * WB + 11 * BH, BW, BH,
                                     "Restore all options to default settings");
       b2->callback(options_restore_defaults_cb);
-      if(CTX::instance()->guiColorScheme)
+      if(CTX::instance()->guiDark)
         b2->color(FL_DARK_RED);
       else
         b2->labelcolor(FL_DARK_RED);
@@ -2059,7 +2062,7 @@ optionWindow::optionWindow(int deltaFontSize)
   geo.group = new Fl_Group(L, 0, width, height, "Geometry Options");
   geo.group->hide();
   {
-    Fl_Tabs *o = new Fl_Tabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
+    Fl_Tabs *o = new accentTabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
     {
       Fl_Group *o = new Fl_Group(L + WB, WB + BH, width - 2 * WB,
                                  height - 2 * WB - BH, "General");
@@ -2356,8 +2359,17 @@ optionWindow::optionWindow(int deltaFontSize)
       geo.choice[2]->align(FL_ALIGN_RIGHT);
       geo.choice[2]->callback(geometry_options_ok_cb);
 
+      geo.value[21] = new Fl_Value_Input(L + 2 * WB, 2 * WB + 9 * BH, IW, BH,
+                                         "Surface opacity");
+      geo.value[21]->tooltip("Geometry.SurfaceOpacity");
+      geo.value[21]->minimum(0.);
+      geo.value[21]->maximum(1.);
+      if(CTX::instance()->inputScrolling) geo.value[21]->step(0.01);
+      geo.value[21]->align(FL_ALIGN_RIGHT);
+      geo.value[21]->callback(geometry_options_ok_cb);
+
       geo.choice[5] =
-        new Fl_Choice(L + 2 * WB, 2 * WB + 9 * BH, IW, BH, "Volume display");
+        new Fl_Choice(L + 2 * WB, 2 * WB + 10 * BH, IW, BH, "Volume display");
       geo.choice[5]->tooltip("Geometry.VolumeType");
       geo.choice[5]->menu(menu_volume_display);
       geo.choice[5]->align(FL_ALIGN_RIGHT);
@@ -2419,7 +2431,7 @@ optionWindow::optionWindow(int deltaFontSize)
   mesh.group = new Fl_Group(L, 0, width, height, "Mesh Options");
   mesh.group->hide();
   {
-    Fl_Tabs *o = new Fl_Tabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
+    Fl_Tabs *o = new accentTabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
     {
       Fl_Group *o = new Fl_Group(L + WB, WB + BH, width - 2 * WB,
                                  height - 2 * WB - BH, "General");
@@ -2916,7 +2928,7 @@ optionWindow::optionWindow(int deltaFontSize)
   solver.group = new Fl_Group(L, 0, width, height, "Solver Options");
   solver.group->hide();
   {
-    Fl_Tabs *o = new Fl_Tabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
+    Fl_Tabs *o = new accentTabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
     {
       {
         Fl_Group *o = new Fl_Group(L + WB, WB + BH, width - 2 * WB,
@@ -2964,7 +2976,7 @@ optionWindow::optionWindow(int deltaFontSize)
   post.group = new Fl_Group(L, 0, width, height, "Post-processing Options");
   post.group->hide();
   {
-    Fl_Tabs *o = new Fl_Tabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
+    Fl_Tabs *o = new accentTabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
     {
       Fl_Group *o = new Fl_Group(L + WB, WB + BH, width - 2 * WB,
                                  height - 2 * WB - BH, "General");
@@ -3030,7 +3042,7 @@ optionWindow::optionWindow(int deltaFontSize)
   view.group = new Fl_Group(L, 0, width, height, "View Options");
   view.group->hide();
   {
-    Fl_Tabs *o = new Fl_Tabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
+    Fl_Tabs *o = new accentTabs(L + WB, WB, width - 2 * WB, height - 2 * WB);
     {
       Fl_Group *o = new Fl_Group(L + WB, WB + BH, width - 2 * WB,
                                  height - 2 * WB - BH, "General");

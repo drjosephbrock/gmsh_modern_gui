@@ -2262,10 +2262,12 @@ double opt_general_gui_color_scheme(OPT_ARGS_NUM)
 #if defined(HAVE_FLTK)
   if(FlGui::available() && (action & GMSH_GUI)) {
     FlGui::instance()->options->general.butt[21]->value(
-      CTX::instance()->guiColorScheme);
+      CTX::instance()->guiDark);
   }
   if(action & GMSH_SET && FlGui::available()) {
     FlGui::instance()->applyColorScheme(true);
+    FlGui::instance()->options->general.butt[21]->value(
+      CTX::instance()->guiDark);
   }
 #endif
   return CTX::instance()->guiColorScheme;
@@ -4612,6 +4614,18 @@ double opt_geometry_curve_type(OPT_ARGS_NUM)
   }
 #endif
   return CTX::instance()->geom.curveType;
+}
+
+double opt_geometry_surface_opacity(OPT_ARGS_NUM)
+{
+  if(action & GMSH_SET)
+    CTX::instance()->geom.surfaceOpacity = std::max(0., std::min(1., val));
+#if defined(HAVE_FLTK)
+  if(FlGui::available() && (action & GMSH_GUI))
+    FlGui::instance()->options->geo.value[21]->value(
+      CTX::instance()->geom.surfaceOpacity);
+#endif
+  return CTX::instance()->geom.surfaceOpacity;
 }
 
 double opt_geometry_surface_type(OPT_ARGS_NUM)

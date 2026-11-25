@@ -6,6 +6,7 @@
 #include <FL/Fl_Tabs.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Return_Button.H>
+#include "accentWidgets.h"
 #include "FlGui.h"
 #include "drawContext.h"
 #include "statisticsWindow.h"
@@ -109,7 +110,7 @@ statisticsWindow::statisticsWindow(int deltaFontSize)
                           "Statistics");
   win->box(GMSH_WINDOW_BOX);
   {
-    Fl_Tabs *o = new Fl_Tabs(WB, WB, width - 2 * WB, height - 3 * WB - BH);
+    Fl_Tabs *o = new accentTabs(WB, WB, width - 2 * WB, height - 3 * WB - BH);
     {
       group[0] = new Fl_Group(WB, WB + BH, width - 2 * WB,
                               height - 3 * WB - 2 * BH, "Geometry");
@@ -217,7 +218,7 @@ statisticsWindow::statisticsWindow(int deltaFontSize)
     memUsage->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
     Fl_Return_Button *o =
-      new Fl_Return_Button(width - BB - WB, height - BH - WB, BB, BH, "Update");
+      new accentButton(width - BB - WB, height - BH - WB, BB, BH, "Update");
     o->callback(statistics_update_cb);
   }
 

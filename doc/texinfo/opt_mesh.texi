@@ -868,7 +868,7 @@ Saved in: @code{General.OptionsFileName}
 
 @item Mesh.StlAngularDeflection
 Maximum angular deflection when creating STL representations of entities (currently only used with the OpenCASCADE kernel)@*
-Default value: @code{0.3}@*
+Default value: @code{0.1}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.StlLinearDeflection
@@ -998,7 +998,7 @@ Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Lines
 Mesh line color@*
-Default value: @code{@{0,0,0@}}@*
+Default value: @code{@{38,38,46@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Triangles
@@ -1048,102 +1048,102 @@ Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Zero
 Color 0 in color carousel@*
-Default value: @code{@{255,120,0@}}@*
+Default value: @code{@{202,150,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.One
 Color 1 in color carousel@*
-Default value: @code{@{0,255,132@}}@*
+Default value: @code{@{104,202,155@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Two
 Color 2 in color carousel@*
-Default value: @code{@{255,160,0@}}@*
+Default value: @code{@{202,165,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Three
 Color 3 in color carousel@*
-Default value: @code{@{0,255,192@}}@*
+Default value: @code{@{104,202,178@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Four
 Color 4 in color carousel@*
-Default value: @code{@{255,200,0@}}@*
+Default value: @code{@{202,181,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Five
 Color 5 in color carousel@*
-Default value: @code{@{0,216,255@}}@*
+Default value: @code{@{104,187,202@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Six
 Color 6 in color carousel@*
-Default value: @code{@{255,240,0@}}@*
+Default value: @code{@{202,196,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Seven
 Color 7 in color carousel@*
-Default value: @code{@{0,176,255@}}@*
+Default value: @code{@{104,172,202@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Eight
 Color 8 in color carousel@*
-Default value: @code{@{228,255,0@}}@*
+Default value: @code{@{192,202,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Nine
 Color 9 in color carousel@*
-Default value: @code{@{0,116,255@}}@*
+Default value: @code{@{104,149,202@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Ten
 Color 10 in color carousel@*
-Default value: @code{@{188,255,0@}}@*
+Default value: @code{@{176,202,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Eleven
 Color 11 in color carousel@*
-Default value: @code{@{0,76,255@}}@*
+Default value: @code{@{104,133,202@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Twelve
 Color 12 in color carousel@*
-Default value: @code{@{148,255,0@}}@*
+Default value: @code{@{161,202,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Thirteen
 Color 13 in color carousel@*
-Default value: @code{@{24,0,255@}}@*
+Default value: @code{@{113,104,202@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Fourteen
 Color 14 in color carousel@*
-Default value: @code{@{108,255,0@}}@*
+Default value: @code{@{146,202,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Fifteen
 Color 15 in color carousel@*
-Default value: @code{@{84,0,255@}}@*
+Default value: @code{@{136,104,202@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Sixteen
 Color 16 in color carousel@*
-Default value: @code{@{68,255,0@}}@*
+Default value: @code{@{130,202,104@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Seventeen
 Color 17 in color carousel@*
-Default value: @code{@{104,0,255@}}@*
+Default value: @code{@{144,104,202@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Eighteen
 Color 18 in color carousel@*
-Default value: @code{@{0,255,52@}}@*
+Default value: @code{@{104,202,124@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.Color.Nineteen
 Color 19 in color carousel@*
-Default value: @code{@{184,0,255@}}@*
+Default value: @code{@{175,104,202@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @end ftable

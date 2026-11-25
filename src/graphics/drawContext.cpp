@@ -260,6 +260,8 @@ void drawContext::setEulerAnglesFromRotationMatrix()
 static int needPolygonOffset()
 {
   GModel *m = GModel::current();
+  if(CTX::instance()->geom.surfaces && CTX::instance()->geom.surfaceType > 1)
+    return 1; // shaded surfaces and their bounding curves
   if(m->getMeshStatus() == 2 &&
      (CTX::instance()->mesh.surfaceEdges || CTX::instance()->geom.curves ||
       CTX::instance()->geom.surfaces))

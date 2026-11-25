@@ -7,6 +7,7 @@
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Return_Button.H>
 #include "GmshConfig.h"
+#include "accentWidgets.h"
 #include "FlGui.h"
 #include "classificationEditor.h"
 #include "paletteWindow.h"
@@ -416,7 +417,7 @@ classificationEditor::classificationEditor() : selected(nullptr)
       FL_TOGGLE_BUTTON);
 
     y += BH;
-    buttons[CLASS_BUTTON_CLASSIFY] = new Fl_Return_Button(
+    buttons[CLASS_BUTTON_CLASSIFY] = new accentButton(
       (int)(x /*+ 1.5 * BBB + WB*/), y, BBB, BH, "Reclassify");
     buttons[CLASS_BUTTON_CLASSIFY]->callback(classify_cb, this);
     buttons[CLASS_BUTTON_CLASSIFY]->activate();

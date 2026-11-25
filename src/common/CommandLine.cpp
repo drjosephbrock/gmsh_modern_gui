@@ -267,6 +267,7 @@ GetShortcutsUsage(const std::string &ctrl)
   s.push_back(mp(cc + "f", "Enter full screen"));
   s.push_back(mp(cc + "i", "Show statistics window"));
   s.push_back(mp(cc + "j", "Save model options"));
+  s.push_back(mp(cc + "k", "Show or collapse script editor"));
   s.push_back(mp(cc + "l", "Show message console"));
 #if defined(__APPLE__)
   s.push_back(mp(cc + "m", "Minimize window"));

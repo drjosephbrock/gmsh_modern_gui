@@ -19,6 +19,7 @@ typedef unsigned long intptr_t;
 #include <FL/Fl_Tabs.H>
 #include <FL/Fl_Scroll.H>
 #include <FL/Fl_Help_View.H>
+#include "accentWidgets.h"
 #include "FlGui.h"
 #include "drawContext.h"
 #include "pluginWindow.h"
@@ -230,7 +231,7 @@ void pluginWindow::_createDialogBox(GMSH_Plugin *p, int x, int y, int width,
   int top = 2 * BH + WB;
 
   {
-    Fl_Tabs *o = new Fl_Tabs(x, y + top, width, height - top);
+    Fl_Tabs *o = new accentTabs(x, y + top, width, height - top);
     {
       Fl_Group *g =
         new Fl_Group(x, y + top + BH, width, height - top - BH, "Options");
@@ -264,7 +265,7 @@ void pluginWindow::_createDialogBox(GMSH_Plugin *p, int x, int y, int width,
 
       s->end();
 
-      Fl_Return_Button *run = new Fl_Return_Button(
+      Fl_Return_Button *run = new accentButton(
         x + width - BB - WB, y + height - BH - WB, BB, BH, "Run");
       run->callback(plugin_run_cb, (void *)p);
 

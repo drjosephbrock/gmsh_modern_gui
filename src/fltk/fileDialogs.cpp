@@ -25,6 +25,7 @@
 #include <FL/Fl_Window.H>
 #include <FL/Fl_File_Input.H>
 #include "GmshConfig.h"
+#include "accentWidgets.h"
 #include "GmshMessage.h"
 #include "GmshDefines.h"
 #include "StringUtils.h"
@@ -296,7 +297,7 @@ int genericBitmapFileDialog(const char *name, const char *title, int format)
     dialog->s[1]->minimum(0);
     dialog->s[1]->maximum(100);
     if(CTX::instance()->inputScrolling) dialog->s[1]->step(1);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BB, y + WB, BB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -397,7 +398,7 @@ int pgfBitmapFileDialog(const char *name, const char *title, int format)
     dialog->v[1]->maximum(5000);
     if(CTX::instance()->inputScrolling) dialog->v[1]->step(1);
     dialog->v[1]->align(FL_ALIGN_RIGHT);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BB, y + WB, BB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -479,7 +480,7 @@ int latexFileDialog(const char *name)
     if(CTX::instance()->inputScrolling) dialog->v->step(1);
     dialog->v->align(FL_ALIGN_RIGHT);
     y += BH;
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BB, y + WB, BB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -615,7 +616,7 @@ int mpegFileDialog(const char *name)
     dialog->c[2]->type(FL_TOGGLE_BUTTON);
 
     dialog->buttons = new Fl_Group(WB, y + WB, ww, BH);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BB, BH, "OK");
     dialog->preview = new Fl_Button(2 * WB + BB, y + WB, BB, BH, "Preview");
     dialog->cancel = new Fl_Button(3 * WB + 2 * BB, y + WB, BB, BH, "Cancel");
     dialog->buttons->end();
@@ -739,7 +740,7 @@ int gifFileDialog(const char *name)
     dialog->b[6]->tooltip("Print.CompositeWindows");
     y += BH;
     for(int i = 0; i < 7; i++) { dialog->b[i]->type(FL_TOGGLE_BUTTON); }
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BB, y + WB, BB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -870,7 +871,7 @@ int gl2psFileDialog(const char *name, const char *title, int format)
     dialog->b[5]->tooltip("Print.Background");
     y += BH;
     for(int i = 0; i < 6; i++) { dialog->b[i]->type(FL_TOGGLE_BUTTON); }
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BB, y + WB, BB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -948,7 +949,7 @@ int optionsFileDialog(const char *name)
     y += BH;
     dialog->b[1]->value(0);
     dialog->b[1]->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BB, y + WB, BB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1005,7 +1006,7 @@ int geoFileDialog(const char *name)
     dialog->b[1]->tooltip("Print.GeoOnlyPhysicals");
     y += BH;
     dialog->b[1]->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BB, y + WB, BB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1088,7 +1089,7 @@ int meshStatFileDialog(const char *name)
     dialog->b[7]->tooltip("Print.PostDisto");
     y += BH;
     for(int i = 0; i < 6; i++) dialog->b[i]->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1193,7 +1194,7 @@ int mshFileDialog(const char *name)
     y += BH;
     dialog->b[3]->type(FL_TOGGLE_BUTTON);
 
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1296,7 +1297,7 @@ int unvinpFileDialog(const char *name, const char *title, int format)
     dialog->b[1]->tooltip("Mesh.SaveGroupsOfNodes");
     y += BH;
     dialog->b[1]->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1386,7 +1387,7 @@ int keyFileDialog(const char *name, const char *title, int format)
     dialog->b[1]->tooltip("Mesh.SaveGroupsOfNodes");
     y += BH;
     dialog->b[1]->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1490,7 +1491,7 @@ int radFileDialog(const char *name, const char *title, int format)
     dialog->b[1]->tooltip("Mesh.SaveGroupsOfNodes");
     y += BH;
     dialog->b[1]->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1582,7 +1583,7 @@ int bdfFileDialog(const char *name)
     dialog->b->tooltip("Mesh.SaveAll");
     y += BH;
     dialog->b->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1661,7 +1662,7 @@ int stlFileDialog(const char *name)
     y += BH;
     dialog->c[1]->menu(solidmenu);
     dialog->c[1]->align(FL_ALIGN_RIGHT);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1754,7 +1755,7 @@ int genericMeshFileDialog(const char *name, const char *title, int format,
     dialog->b->tooltip("Mesh.SaveAll");
     y += BH;
     dialog->b->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -1882,7 +1883,7 @@ int posFileDialog(const char *name)
     y += BH;
     dialog->c[1]->menu(formatmenu);
     dialog->c[1]->align(FL_ALIGN_RIGHT);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -2039,7 +2040,7 @@ int pvtuAdaptFileDialog(const char *name)
     y += BH;
     dialog->defautName->value(1);
 
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -2137,7 +2138,7 @@ int x3dViewFileDialog(const char *name, const char *title, int format)
     dialog->e[1]->tooltip("Print.X3dCompatibility");
     y += BH;
     dialog->e[1]->type(FL_TOGGLE_BUTTON);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);
@@ -2204,7 +2205,7 @@ int genericViewFileDialog(const char *name, const char *title, int format)
     y += BH;
     dialog->c[0]->menu(viewmenu);
     dialog->c[0]->align(FL_ALIGN_RIGHT);
-    dialog->ok = new Fl_Return_Button(WB, y + WB, BBB, BH, "OK");
+    dialog->ok = new accentButton(WB, y + WB, BBB, BH, "OK");
     dialog->cancel = new Fl_Button(2 * WB + BBB, y + WB, BBB, BH, "Cancel");
     dialog->window->end();
     dialog->window->hotspot(dialog->window);

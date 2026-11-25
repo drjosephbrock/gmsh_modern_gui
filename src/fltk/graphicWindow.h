@@ -23,6 +23,7 @@
 class openglWindow;
 class onelabGroup;
 class messageBrowser;
+class scriptEditor;
 
 class graphicWindow {
 private:
@@ -36,6 +37,10 @@ private:
   messageBrowser *_browser;
   onelabGroup *_onelab;
   Fl_Box *_bottom;
+  Fl_Group *_toolbar;
+  scriptEditor *_editor;
+  Fl_Button *_editorButt;
+  int _editorWidth;
   Fl_Button *_butt[12];
   Fl_Progress *_label;
   int _minWidth, _minHeight;
@@ -79,6 +84,8 @@ public:
   bool split(openglWindow *g, char how, double ratio);
   void setAnimButtons(int mode);
   void checkAnimButtons();
+  // sync toggle buttons with the options; recolor the icons if asked
+  void updateToolbar(bool colors = false);
   int getMessageHeight();
   void setMessageHeight(int h);
   void showMessages();
@@ -91,6 +98,13 @@ public:
   void setMessageFontSize(int size);
   void changeMessageFontSize(int incr);
   void fillRecentHistoryMenu();
+  // script editor, docked in the main window
+  void showEditor(const std::string &fileName);
+  // if forget is not set the editor is only collapsed
+  void hideEditor(bool forget = false);
+  void showHideEditor();
+  void setEditorWidth(int width);
+  bool canCloseEditor();
 };
 
 void file_quit_cb(Fl_Widget *w, void *data);
@@ -111,6 +125,7 @@ void status_xyz1p_cb(Fl_Widget *w, void *data);
 void status_options_cb(Fl_Widget *w, void *data);
 void status_play_manual(int time, int incr, bool redraw = true);
 void quick_access_cb(Fl_Widget *w, void *data);
+void edit_script(const std::string &fileName);
 void show_hide_message_cb(Fl_Widget *w, void *data);
 void show_hide_menu_cb(Fl_Widget *w, void *data);
 void attach_detach_menu_cb(Fl_Widget *w, void *data);

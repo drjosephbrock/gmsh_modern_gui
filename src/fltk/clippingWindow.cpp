@@ -6,6 +6,7 @@
 #include <FL/Fl_Tabs.H>
 #include <FL/Fl_Return_Button.H>
 #include <algorithm>
+#include "accentWidgets.h"
 #include "FlGui.h"
 #include "drawContext.h"
 #include "clippingWindow.h"
@@ -197,7 +198,7 @@ clippingWindow::clippingWindow(int deltaFontSize)
   browser->box(GMSH_SIMPLE_RIGHT_BOX);
 
   Fl_Tabs *o =
-    new Fl_Tabs(L + WB, WB, width - L - 2 * WB, height - 3 * WB - 4 * BH);
+    new accentTabs(L + WB, WB, width - L - 2 * WB, height - 3 * WB - 4 * BH);
   {
     group[0] = new Fl_Group(L + WB, WB + BH, width - L - 2 * WB,
                             height - 3 * WB - 5 * BH, "Planes");
@@ -267,7 +268,7 @@ clippingWindow::clippingWindow(int deltaFontSize)
   resetBrowser();
 
   {
-    Fl_Return_Button *o = new Fl_Return_Button(
+    Fl_Return_Button *o = new accentButton(
       width - 2 * BB - 2 * WB, height - BH - WB, BB, BH, "Redraw");
     o->callback(redraw_cb);
   }

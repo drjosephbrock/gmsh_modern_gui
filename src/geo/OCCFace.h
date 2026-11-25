@@ -27,6 +27,7 @@ private:
   double _period[2];
   double _radius;
   SPoint3 _center;
+  bool _stlFailed = false; // did the last triangulation attempt fail?
   void _setup();
   mutable GeomAPI_ProjectPointOnSurf _projector;
   bool _project(const double p[3], double uv[2], double xyz[3]) const;

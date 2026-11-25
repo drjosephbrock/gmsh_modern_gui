@@ -13,6 +13,7 @@ typedef unsigned long intptr_t;
 #include <fstream>
 #include <streambuf>
 #include <ctype.h>
+#include "accentWidgets.h"
 #include "GmshMessage.h"
 #include "onelab.h"
 #include "gmshLocalNetworkClient.h"
@@ -483,7 +484,7 @@ onelabGroup::onelabGroup(int x, int y, int w, int h, const char *l)
   : Fl_Group(x, y, w, h, l), _stop(false), _enableTreeWidgetResize(false),
     _firstBuild(true)
 {
-  int col = FL_BACKGROUND2_COLOR;
+  int col = FL_BACKGROUND_COLOR;
   color(col);
 
   box(GMSH_SIMPLE_RIGHT_BOX);
@@ -495,7 +496,7 @@ onelabGroup::onelabGroup(int x, int y, int w, int h, const char *l)
   _tree = new Fl_Tree(x + dx, y + dy, w - dw, h - dh - BH - 2 * WB);
   _tree->color(col);
   _tree->callback(onelab_tree_cb);
-  _tree->connectorstyle(FL_TREE_CONNECTOR_SOLID);
+  _tree->connectorstyle(FL_TREE_CONNECTOR_NONE);
   // _tree->marginleft(0);
   // _tree->usericonmarginleft(0);
   // _tree->labelmarginleft(0);
@@ -1171,9 +1172,7 @@ static void onelab_input_choice_file_chooser_cb(Fl_Widget *w, void *data)
 static void onelab_input_choice_file_edit_cb(Fl_Widget *w, void *data)
 {
   Fl_Input_Choice *but = (Fl_Input_Choice *)w->parent();
-  std::string prog = FixWindowsPath(CTX::instance()->editor);
-  std::string file = FixWindowsPath(but->value());
-  SystemCall(ReplaceSubString("%s", file, prog));
+  edit_script(but->value());
 }
 
 static void onelab_input_choice_file_merge_cb(Fl_Widget *w, void *data)
@@ -1266,7 +1265,7 @@ Fl_Widget *addParameterWidget(onelab::string &p, int xx, int yy, int ww, int hh,
             p.getAttribute("Aspect") == "LeftReturnButton" ||
             p.getAttribute("Aspect") == "MiddleReturnButton" ||
             p.getAttribute("Aspect") == "RightReturnButton") {
-      but = new Fl_Return_Button(xx, yy, ww, hh);
+      but = new accentButton(xx, yy, ww, hh);
       but->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
     }
     else {
@@ -1438,7 +1437,7 @@ void onelabGroup::rebuildTree(bool deleteWidgets)
 
   _tree->clear();
 
-  if(CTX::instance()->guiColorScheme) {
+  if(CTX::instance()->guiDark) {
     _tree->openicon(&open_pixmap_dark);
     _tree->closeicon(&close_pixmap_dark);
   }

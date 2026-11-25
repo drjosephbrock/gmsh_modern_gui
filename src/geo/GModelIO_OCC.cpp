@@ -6321,6 +6321,7 @@ static bool makeSTL(const TopoDS_Face &s, std::vector<SPoint2> *verticesUV,
   int start = 0;
   if(verticesUV) start = verticesUV->size();
   if(verticesXYZ) start = verticesXYZ->size();
+  const std::size_t firstTriangle = triangles.size();
   for(int i = 1; i <= triangulation->NbNodes(); i++) {
     if(verticesUV) {
 #if OCC_VERSION_HEX >= 0x070600
@@ -6375,6 +6376,23 @@ static bool makeSTL(const TopoDS_Face &s, std::vector<SPoint2> *verticesUV,
       triangles.push_back(start + p2 - 1);
       triangles.push_back(start + p3 - 1);
     }
+  }
+
+  if(normals && verticesXYZ && normals->size() == verticesXYZ->size()) {
+    // the normal is undefined where the parametrization is singular (e.g. poles
+    // of spheres): use the average of the adjacent facets instead
+    std::vector<bool> singular(normals->size(), false);
+    for(std::size_t i = start; i < normals->size(); i++)
+      singular[i] = ((*normals)[i].norm() < 0.5);
+    for(std::size_t i = firstTriangle; i + 2 < triangles.size(); i += 3) {
+      int *t = &triangles[i];
+      SVector3 n = crossprod(SVector3((*verticesXYZ)[t[0]], (*verticesXYZ)[t[1]]),
+                             SVector3((*verticesXYZ)[t[0]], (*verticesXYZ)[t[2]]));
+      for(int j = 0; j < 3; j++)
+        if(singular[t[j]]) (*normals)[t[j]] += n;
+    }
+    for(std::size_t i = start; i < normals->size(); i++)
+      if(singular[i]) (*normals)[i].normalize();
   }
   return true;
 }

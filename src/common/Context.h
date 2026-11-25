@@ -139,6 +139,8 @@ struct contextGeometryOptions {
   int pointLabels, curveLabels, surfaceLabels, volumeLabels, labelType;
   double pointSize, curveWidth, selectedPointSize, selectedCurveWidth;
   int pointType, curveType, surfaceType, volumeType, numSubEdges;
+  // opacity of solid surfaces
+  double surfaceOpacity = 1.;
   double normals, tangents, scalingFactor;
   int firstEntityTag, firstPhysicalTag, snapPoints;
   int highlightOrphans, clip, useTransform;
@@ -189,6 +191,8 @@ public:
   std::string guiTheme;
   // FLTK color scheme and max refresh rate
   int guiColorScheme, guiRefreshRate;
+  // is the (resolved) FLTK color scheme dark?
+  bool guiDark = false;
   // print messages on to the terminal?
   int terminal;
   // number of threads (0 == use system default)

@@ -172,8 +172,8 @@ Default value: @code{"geo"}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.TextEditor
-System command to launch a text editor@*
-Default value: @code{"open -t %s"}@*
+System command to launch a text editor, e.g. 'gedit %s' (if empty, scripts are edited in the main window)@*
+Default value: @code{""}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.TmpFileName
@@ -203,7 +203,7 @@ Saved in: @code{General.OptionsFileName}
 
 @item General.Antialiasing
 Use multisample antialiasing (will slow down rendering)@*
-Default value: @code{0}@*
+Default value: @code{1}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.ArrowHeadRadius
@@ -632,7 +632,7 @@ Default value: @code{200}@*
 Saved in: @code{General.SessionFileName}
 
 @item General.FltkColorScheme
-FLTK user interface color theme (0: standard, 1:dark)@*
+FLTK user interface color theme (0: follow system appearance on macOS, light elsewhere, 1: dark, 2: light)@*
 Default value: @code{0}@*
 Saved in: @code{General.SessionFileName}
 
@@ -728,17 +728,17 @@ Saved in: @code{General.OptionsFileName}
 
 @item General.Light1
 Enable light source 1@*
-Default value: @code{0}@*
+Default value: @code{1}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Light1X
 X position of light source 1@*
-Default value: @code{0.5}@*
+Default value: @code{0}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Light1Y
 Y position of light source 1@*
-Default value: @code{0.3}@*
+Default value: @code{0}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Light1Z
@@ -753,22 +753,22 @@ Saved in: @code{General.OptionsFileName}
 
 @item General.Light2
 Enable light source 2@*
-Default value: @code{0}@*
+Default value: @code{1}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Light2X
 X position of light source 2@*
-Default value: @code{0.5}@*
+Default value: @code{-0.8}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Light2Y
 Y position of light source 2@*
-Default value: @code{0.3}@*
+Default value: @code{-0.2}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Light2Z
 Z position of light source 2@*
-Default value: @code{1}@*
+Default value: @code{0.5}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Light2W
@@ -1023,7 +1023,7 @@ Saved in: @code{General.OptionsFileName}
 
 @item General.QuadricSubdivisions
 Number of subdivisions used to draw points or lines as spheres or cylinders@*
-Default value: @code{6}@*
+Default value: @code{16}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.RotationX
@@ -1088,12 +1088,12 @@ Saved in: @code{-}
 
 @item General.Shininess
 Material shininess@*
-Default value: @code{0.4}@*
+Default value: @code{0.15}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.ShininessExponent
 Material shininess exponent (between 0 and 128)@*
-Default value: @code{40}@*
+Default value: @code{20}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.ShowModuleMenu
@@ -1118,17 +1118,17 @@ Saved in: @code{General.OptionsFileName}
 
 @item General.SmallAxesPositionX
 X position (in pixels) of small axes (< 0: measure from right window edge; >= 1e5: centered)@*
-Default value: @code{-60}@*
+Default value: @code{60}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.SmallAxesPositionY
 Y position (in pixels) of small axes (< 0: measure from bottom window edge; >= 1e5: centered)@*
-Default value: @code{-40}@*
+Default value: @code{-60}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.SmallAxesSize
 Size (in pixels) of small axes@*
-Default value: @code{30}@*
+Default value: @code{36}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.StatisticsPositionX
@@ -1233,12 +1233,12 @@ Saved in: @code{General.OptionsFileName}
 
 @item General.Color.Background
 Background color@*
-Default value: @code{@{255,255,255@}}@*
+Default value: @code{@{225,225,225@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Color.BackgroundGradient
 Background gradient color@*
-Default value: @code{@{208,215,255@}}@*
+Default value: @code{@{150,150,150@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Color.Foreground
@@ -1263,17 +1263,17 @@ Saved in: @code{General.OptionsFileName}
 
 @item General.Color.AmbientLight
 Ambient light color@*
-Default value: @code{@{25,25,25@}}@*
+Default value: @code{@{6,6,6@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Color.DiffuseLight
 Diffuse light color@*
-Default value: @code{@{255,255,255@}}@*
+Default value: @code{@{84,84,84@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @item General.Color.SpecularLight
 Specular light color@*
-Default value: @code{@{255,255,255@}}@*
+Default value: @code{@{140,140,140@}}@*
 Saved in: @code{General.OptionsFileName}
 
 @end ftable

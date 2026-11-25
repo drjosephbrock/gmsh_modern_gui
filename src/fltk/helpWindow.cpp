@@ -13,6 +13,7 @@
 #include <FL/Fl_Color_Chooser.H>
 #include <FL/filename.H>
 #include "GmshConfig.h"
+#include "accentWidgets.h"
 #include "FlGui.h"
 #include "inputValue.h"
 #include "helpWindow.h"
@@ -104,7 +105,7 @@ double numberOrStringOptionChooser(const std::string &category, int index,
     string->value(vals.c_str());
   }
   Fl_Button *ok =
-    new Fl_Return_Button(width - nn * BB - nn * WB, 2 * WB + BH, BB, BH, "OK");
+    new accentButton(width - nn * BB - nn * WB, 2 * WB + BH, BB, BH, "OK");
   Fl_Button *def = new Fl_Button(width - (nn - 1) * BB - (nn - 1) * WB,
                                  2 * WB + BH, BB, BH, "Default");
   Fl_Button *cancel = nullptr;
@@ -474,7 +475,7 @@ helpWindow::helpWindow()
       Fl_Group *g2 = new Fl_Group(0, height - BH - WB, BB, BH);
       g->resizable(g2);
       g2->end();
-      Fl_Return_Button *o = new Fl_Return_Button(
+      Fl_Return_Button *o = new accentButton(
         width - BB - WB, height - BH - WB, BB, BH, "Update");
       o->callback(help_options_cb);
       g->end();

@@ -25,6 +25,7 @@
 #include <FL/Fl_Text_Editor.H>
 #include <FL/fl_ask.H>
 #include <FL/Fl_Preferences.H>
+#include "accentWidgets.h"
 #include "FlGui.h"
 #include "paletteWindow.h"
 #include "GmshDefines.h"
@@ -64,7 +65,7 @@ int arrowEditor(const char *title, double &a, double &b, double &c)
     editor->sc->tooltip("General.ArrowStemRadius");
     editor->sc->type(FL_HOR_SLIDER);
     editor->sc->align(FL_ALIGN_RIGHT);
-    editor->apply = new Fl_Return_Button(WB, 2 * WB + 3 * BH, BB, BH, "Apply");
+    editor->apply = new accentButton(WB, 2 * WB + 3 * BH, BB, BH, "Apply");
     editor->cancel =
       new Fl_Button(2 * WB + BB, 2 * WB + 3 * BH, BB, BH, "Cancel");
     editor->window->end();
@@ -158,7 +159,7 @@ public:
     browser =
       new historyBrowser(WB, 2 * WB + 3 * BH, w - 2 * WB, h - 4 * BH - 4 * WB);
     cancel = new Fl_Button(w - WB - BB, h - WB - BH, BB, BH, "Cancel");
-    ok = new Fl_Return_Button(w - 2 * WB - 2 * BB, h - WB - BH, BB, BH,
+    ok = new accentButton(w - 2 * WB - 2 * BB, h - WB - BH, BB, BH,
                               _okLabel.c_str());
     Fl_Box *b3 = new Fl_Box(WB, h - WB - BB, WB, WB);
     b3->hide();
@@ -295,7 +296,7 @@ public:
     input_choice =
       new Fl_Input_Choice(WB + 2 * BB, WB, 1 * BB, BH, "Import mesh as order");
 
-    ok = new Fl_Return_Button(w - WB - BB, h - WB - BH, BB, BH, "Import");
+    ok = new accentButton(w - WB - BB, h - WB - BH, BB, BH, "Import");
   }
 
   void save(Fl_Preferences &prefs)
@@ -431,7 +432,7 @@ int simpleTextEditor(const char *title, const std::string &help,
     editor->edit = new Fl_Text_Editor(WB, WB + BH, 4 * BB, 5 * BH);
     editor->edit->buffer(editor->buff);
     editor->edit->wrap_mode(Fl_Text_Editor::WRAP_AT_BOUNDS, 0);
-    editor->apply = new Fl_Return_Button
+    editor->apply = new accentButton
       (4 * BB + WB - BB, 2 * WB + 6 * BH, BB, BH, "Apply");
     editor->cancel = new Fl_Button
       (4 * BB - 2 * BB, 2 * WB + 6 * BH, BB, BH, "Cancel");

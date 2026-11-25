@@ -16,6 +16,7 @@
 #include <FL/Fl_Value_Input.H>
 #include <FL/fl_draw.H>
 #include "GmshConfig.h"
+#include "accentWidgets.h"
 #include "GmshDefines.h"
 #include "FlGui.h"
 #include "drawContext.h"
@@ -159,7 +160,7 @@ fieldWindow::fieldWindow(int deltaFontSize) : _deltaFontSize(deltaFontSize)
 
   y += BH + WB;
   h -= BH + WB;
-  Fl_Tabs *tabs = new Fl_Tabs(x, y, w, h);
+  Fl_Tabs *tabs = new accentTabs(x, y, w, h);
   y += BH;
   h -= BH;
   x += WB;
@@ -171,7 +172,7 @@ fieldWindow::fieldWindow(int deltaFontSize) : _deltaFontSize(deltaFontSize)
   options_scroll->end();
 
   Fl_Button *apply_btn =
-    new Fl_Return_Button(x + w - BB, y + h - BH - WB, BB, BH, "Apply");
+    new accentButton(x + w - BB, y + h - BH - WB, BB, BH, "Apply");
   apply_btn->callback(field_apply_cb, this);
 
   background_btn = new Fl_Round_Button(x, y + h - BH - WB, w - BB - WB, BH,
