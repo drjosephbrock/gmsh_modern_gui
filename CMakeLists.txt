@@ -1425,6 +1425,13 @@ if(ENABLE_OCC)
     if(WIN32 AND MSVC)
       add_definitions(-D "Standard_EXPORT=__declspec(dllimport)")
     endif()
+  else()
+    # don't silently build without CAD support
+    message(FATAL_ERROR "OpenCASCADE (>= ${OCC_MINIMAL_VERSION}) was not found, or "
+            "some of its libraries are missing (see \"not Found\" above). Install "
+            "its development files and specify its installation path with "
+            "CMAKE_PREFIX_PATH or the CASROOT environment variable, or use "
+            "-DENABLE_OCC=OFF to build without STEP, IGES and BREP support")
   endif()
 endif()
 
