@@ -868,7 +868,7 @@ Saved in: @code{General.OptionsFileName}
 
 @item Mesh.StlAngularDeflection
 Maximum angular deflection when creating STL representations of entities (currently only used with the OpenCASCADE kernel)@*
-Default value: @code{0.1}@*
+Default value: @code{0.2}@*
 Saved in: @code{General.OptionsFileName}
 
 @item Mesh.StlLinearDeflection

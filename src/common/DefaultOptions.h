@@ -1619,7 +1619,7 @@ StringXNumber MeshOptions_Number[] = {
     "Smooth the mesh normals?" },
   { F|O, "SmoothRatio" , opt_mesh_smooth_ratio , 1.8 ,
     "Ratio between mesh sizes at nodes of a same edge (used in BAMG)" },
-  { F|O, "StlAngularDeflection" , opt_mesh_stl_angular_deflection , 0.1 ,
+  { F|O, "StlAngularDeflection" , opt_mesh_stl_angular_deflection , 0.2 ,
     "Maximum angular deflection when creating STL representations of entities "
     "(currently only used with the OpenCASCADE kernel)"},
   { F|O, "StlLinearDeflection" , opt_mesh_stl_linear_deflection , 0.001 ,

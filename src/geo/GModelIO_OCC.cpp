@@ -6322,6 +6322,8 @@ static bool makeSTL(const TopoDS_Face &s, std::vector<SPoint2> *verticesUV,
   if(verticesUV) start = verticesUV->size();
   if(verticesXYZ) start = verticesXYZ->size();
   const std::size_t firstTriangle = triangles.size();
+  // only once: this copies the surface if the face has a location
+  Handle(Geom_Surface) sur = BRep_Tool::Surface(s);
   for(int i = 1; i <= triangulation->NbNodes(); i++) {
     if(verticesUV) {
 #if OCC_VERSION_HEX >= 0x070600
@@ -6347,7 +6349,6 @@ static bool makeSTL(const TopoDS_Face &s, std::vector<SPoint2> *verticesUV,
 #else
       gp_Pnt2d p = (triangulation->UVNodes())(i);
 #endif
-      Handle(Geom_Surface) sur = BRep_Tool::Surface(s);
       gp_Pnt pnt;
       gp_Vec du, dv;
       sur->D1(p.X(), p.Y(), pnt, du, dv);
