@@ -48,6 +48,7 @@
 #if defined(HAVE_FLTK)
 #include <FL/fl_ask.H>
 #include "FlGui.h"
+#include "graphicWindow.h"
 #include "extraDialogs.h"
 #endif
 
@@ -74,6 +75,8 @@ int Msg::_warningCount = 0;
 int Msg::_errorCount = 0;
 int Msg::_atLeastOneErrorInRun = 0;
 std::string Msg::_firstWarning;
+std::atomic<bool> Msg::_interruptible(false);
+std::atomic<bool> Msg::_interrupted(false);
 std::string Msg::_firstError;
 std::string Msg::_lastError;
 GmshMessage *Msg::_callback = nullptr;
@@ -597,6 +600,38 @@ void Msg::Warning(const char *fmt, ...)
       fprintf(stderr, "%sWarning : %s%s\n", c0, str, c1);
     fflush(stderr);
   }
+}
+
+void Msg::SetInterruptible(bool val)
+{
+  _interruptible = val;
+  _interrupted = false;
+#if defined(HAVE_FLTK)
+  if(FlGui::available() && !GetThreadNum()) {
+    for(std::size_t i = 0; i < FlGui::instance()->graph.size(); i++)
+      FlGui::instance()->graph[i]->updateToolbar();
+    FlGui::check(false);
+  }
+#endif
+}
+
+bool Msg::IsInterruptible() { return _interruptible; }
+
+void Msg::Interrupt()
+{
+  if(!_interruptible || _interrupted) return;
+  _interrupted = true;
+  StatusBar(false, "Interrupting...");
+}
+
+bool Msg::Interrupted()
+{
+  if(!_interruptible) return false;
+#if defined(HAVE_FLTK)
+  // rate-limited; does nothing in worker threads
+  if(FlGui::available()) FlGui::check(true);
+#endif
+  return _interrupted;
 }
 
 void Msg::Info(const char *fmt, ...)

@@ -954,6 +954,10 @@ int FlGui::testGlobalShortcuts(int event)
     elementaryContext->butt[2]->value(0);
     status = 1;
   }
+  else if(Fl::test_shortcut(FL_Escape) && Msg::IsInterruptible()) {
+    Msg::Interrupt();
+    status = 1;
+  }
   else if(Fl::test_shortcut(FL_Escape) ||
           Fl::test_shortcut(FL_META + FL_Escape) ||
           Fl::test_shortcut(FL_SHIFT + FL_Escape) ||

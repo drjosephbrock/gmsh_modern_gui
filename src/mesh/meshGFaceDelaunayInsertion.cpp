@@ -1064,7 +1064,7 @@ void bowyerWatson(GFace *gf, int MAXPNT,
       }
       // VERIFY STOP !!!
       if(worst->getRadius() < 0.5 * std::sqrt(2.0) ||
-         (int)DATA.vSizes.size() > MAXPNT) {
+         (int)DATA.vSizes.size() > MAXPNT || Msg::Interrupted()) {
         break;
       }
 
@@ -1337,7 +1337,7 @@ void bowyerWatsonFrontal(GFace *gf, std::map<MVertex *, MVertex *> *equivalence,
     // }
 
     //    printf("%d active tris \n",ActiveTris.size());
-    if(!ActiveTris.size()) break;
+    if(!ActiveTris.size() || Msg::Interrupted()) break;
     MTri3 *worst = (*ActiveTris.begin());
     ActiveTris.erase(ActiveTris.begin());
 

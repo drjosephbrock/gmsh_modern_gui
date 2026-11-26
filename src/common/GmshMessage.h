@@ -53,6 +53,8 @@ private:
   // counters
   static int _warningCount, _errorCount, _atLeastOneErrorInRun;
   static std::string _firstWarning, _firstError, _lastError;
+  // can the current operation be interrupted, and was it?
+  static std::atomic<bool> _interruptible, _interrupted;
   // callback
   static GmshMessage *_callback;
   // command-line and startup time
@@ -120,6 +122,14 @@ public:
   static double &Timer(const std::string &str);
   static void PrintTimers();
   static void ResetErrorCounter();
+  // interruption of long operations (e.g. meshing) from the GUI: the operation
+  // calls SetInterruptible(true) when it starts and polls Interrupted(), which
+  // also processes pending GUI events (e.g. a click on the stop button, which
+  // calls Interrupt())
+  static void SetInterruptible(bool val);
+  static bool IsInterruptible();
+  static void Interrupt();
+  static bool Interrupted();
   static void PrintErrorCounter(const char *title);
   static int GetWarningCount();
   static int GetErrorCount();

@@ -76,6 +76,10 @@
   "' stroke='none'/><path d='M12 3.5H20.5V12H12zM3.5 12H12v8.5H3.5z' "         \
   "fill='" ICON_ACCENT "' fill-opacity='0.35' stroke='none'/>"
 
+#define ICON_STOP                                                              \
+  "<rect x='5.5' y='5.5' width='13' height='13' rx='2' fill='#e0524f' "         \
+  "stroke='#e0524f'/>"
+
 #define ICON_CLIP                                                              \
   "<path stroke-opacity='0.55' d='M12 3L20 7.5V16.5L12 21L4 16.5V7.5ZM4 "      \
   "7.5L12 12L20 7.5M12 12V21'/><path d='M4 12 12 16.5 20 12 12 7.5z' "         \

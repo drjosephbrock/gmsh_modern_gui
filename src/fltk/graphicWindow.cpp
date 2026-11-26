@@ -3900,6 +3900,7 @@ struct toolbarItem {
   const char *data;
   bool (*state)(); // for toggle buttons
   Fl_Color color; // for text labels
+  bool (*active)(); // for buttons that are only active sometimes
 };
 
 #define TOOLBAR_OPACITY "opacity"
@@ -3910,6 +3911,8 @@ static void opacity_cb(Fl_Widget *w, void *data)
                                ((Fl_Slider *)w)->value());
   drawContext::global()->draw();
 }
+
+static void stop_cb(Fl_Widget *w, void *data) { Msg::Interrupt(); }
 
 // the redraw is usually done by the quick access popup menu
 static void toolbar_toggle_cb(Fl_Widget *w, void *data)
@@ -3942,6 +3945,8 @@ static const toolbarItem toolbar_items[] = {
   {ICON_MESH1D, "Mesh curves (1)", mesh_1d_cb, nullptr},
   {ICON_MESH2D, "Mesh surfaces (2)", mesh_2d_cb, nullptr},
   {ICON_MESH3D, "Mesh volumes (3)", mesh_3d_cb, nullptr},
+  {ICON_STOP, "Stop meshing (Escape)", stop_cb, nullptr, nullptr, 0,
+   [] { return Msg::IsInterruptible(); }},
   {ICON_MESH_EDGES, "Show surface mesh edges (Alt+Shift+s)", toolbar_toggle_cb,
    "mesh_surface_edges",
    [] { return CTX::instance()->mesh.surfaceEdges != 0; }},
@@ -3981,7 +3986,11 @@ public:
     tint();
     sync();
   }
-  ~toolbarButton() { delete image(); }
+  ~toolbarButton()
+  {
+    delete image();
+    delete deimage();
+  }
   // (re)create the icon using the current text color
   void tint()
   {
@@ -3996,11 +4005,25 @@ public:
     img->scale(h() - 10, h() - 10);
     delete image();
     image(img);
+    // faded version for inactive buttons (FLTK doesn't dim SVG images)
+    std::string faded = std::string(ICON_BEGIN) + "<g opacity='0.3'>" +
+                        _item.icon + "</g></svg>";
+    ReplaceSubStringInPlace("currentColor", fg, faded);
+    Fl_SVG_Image *deimg = new Fl_SVG_Image(nullptr, faded.c_str());
+    deimg->scale(h() - 10, h() - 10);
+    delete deimage();
+    deimage(deimg);
     redraw();
   }
   void sync()
   {
     if(_item.state && value() != (int)_item.state()) value(_item.state());
+    if(_item.active && active() != _item.active()) {
+      if(_item.active())
+        activate();
+      else
+        deactivate();
+    }
   }
   int handle(int event)
   {

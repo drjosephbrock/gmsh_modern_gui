@@ -1380,6 +1380,7 @@ void insertVerticesInRegion(GRegion *gr, int maxIter,
       Msg::Warning("No tetrahedra in region %d", gr->tag());
       break;
     }
+    if(Msg::Interrupted()) break;
 
     MTet4 *worst = *allTets.begin();
 

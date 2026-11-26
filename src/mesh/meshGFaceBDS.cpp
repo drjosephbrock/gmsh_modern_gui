@@ -871,7 +871,8 @@ void refineMeshBDS(GFace *gf, BDS_Mesh &m, const int NIT,
       }
       ++it;
     }
-    if((minL > MINE_ && maxL < MAXE_) || IT > (abs(NIT))) break;
+    if((minL > MINE_ && maxL < MAXE_) || IT > (abs(NIT)) || Msg::Interrupted())
+      break;
 
     IT++;
     Msg::Debug(" iter %3d minL %8.3f/%8.3f maxL %8.3f/%8.3f -- "

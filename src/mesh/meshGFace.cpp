@@ -2028,8 +2028,10 @@ static bool meshGenerator(GFace *gf, int RECUR_ITER,
       meshGFaceBamg(gf);
     }
 
-    if(!infty ||
-       !(CTX::instance()->mesh.recombineAll || gf->meshAttributes.recombine))
+    // (an interrupted mesh will be deleted)
+    if((!infty ||
+        !(CTX::instance()->mesh.recombineAll || gf->meshAttributes.recombine)) &&
+       !Msg::Interrupted())
       laplaceSmoothing(gf, CTX::instance()->mesh.nbSmoothing, infty);
   }
 
@@ -2055,7 +2057,7 @@ static bool meshGenerator(GFace *gf, int RECUR_ITER,
   splitElementsInBoundaryLayerIfNeeded(gf);
 
   if((CTX::instance()->mesh.recombineAll || gf->meshAttributes.recombine) &&
-     (onlyInitialMesh != 99) &&
+     (onlyInitialMesh != 99) && !Msg::Interrupted() &&
      (CTX::instance()->mesh.algoRecombine <= 1 ||
       CTX::instance()->mesh.algoRecombine == 4)) {
     if(CTX::instance()->mesh.algoRecombine == 4) {
@@ -3114,8 +3116,10 @@ static bool meshGeneratorPeriodic(GFace *gf, int RECUR_ITER,
       bowyerWatson(gf, 1000000000, &equivalence, &parametricCoordinates);
     else
       meshGFaceBamg(gf);
-    if(!infty ||
-       !(CTX::instance()->mesh.recombineAll || gf->meshAttributes.recombine))
+    // (an interrupted mesh will be deleted)
+    if((!infty ||
+        !(CTX::instance()->mesh.recombineAll || gf->meshAttributes.recombine)) &&
+       !Msg::Interrupted())
       laplaceSmoothing(gf, CTX::instance()->mesh.nbSmoothing, infty);
   }
 
@@ -3134,6 +3138,7 @@ static bool meshGeneratorPeriodic(GFace *gf, int RECUR_ITER,
   delete m;
 
   if((CTX::instance()->mesh.recombineAll || gf->meshAttributes.recombine) &&
+     !Msg::Interrupted() &&
      (CTX::instance()->mesh.algoRecombine <= 1 ||
       CTX::instance()->mesh.algoRecombine == 4)) {
     if(CTX::instance()->mesh.algoRecombine == 4) {

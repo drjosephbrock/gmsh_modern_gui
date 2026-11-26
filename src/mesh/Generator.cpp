@@ -430,7 +430,7 @@ static void Mesh1D(GModel *m)
     bool exceptions = false;
 #pragma omp parallel for schedule(dynamic) num_threads(nthreads)
     for(size_t K = 0; K < temp.size(); K++) {
-      if(exceptions) continue;
+      if(exceptions || Msg::Interrupted()) continue;
       int localPending = 0;
       GEdge *ed = temp[K];
       if(ed->meshStatistics.status == GEdge::PENDING) {
@@ -452,7 +452,7 @@ static void Mesh1D(GModel *m)
       CTX::instance()->lock = 0;
       throw std::runtime_error(Msg::GetLastError());
     }
-    if(!nPending) break;
+    if(!nPending || Msg::Interrupted()) break;
     if(nIter++ > CTX::instance()->mesh.maxRetries) break;
   }
 
@@ -589,7 +589,7 @@ static void Mesh2D(GModel *m)
       temp.insert(temp.begin(), f.begin(), f.end());
 #pragma omp parallel for schedule(dynamic) num_threads(nthreads)
       for(size_t K = 0; K < temp.size(); K++) {
-        if(exceptions) continue;
+        if(exceptions || Msg::Interrupted()) continue;
         int localPending = 0;
         if(temp[K]->meshStatistics.status == GFace::PENDING) {
           backgroundMesh::current()->unset();
@@ -611,7 +611,7 @@ static void Mesh2D(GModel *m)
         CTX::instance()->lock = 0;
         throw std::runtime_error(Msg::GetLastError());
       }
-      if(!nPending) break;
+      if(!nPending || Msg::Interrupted()) break;
       // iter == 2 is for meshing re-parametrized surfaces; after that, we
       // serialize (self-intersections of 1D meshes are not thread safe)!
       if(nIter > 2) nthreads = 1;
@@ -817,6 +817,7 @@ static void Mesh3D(GModel *m)
       Msg::Warning("Aborted 3D meshing");
       break;
     }
+    if(Msg::Interrupted()) break;
 
     MeshDelaunayVolume(connected[i]);
 
@@ -1486,6 +1487,13 @@ void GenerateMesh(GModel *m, int ask)
   // dimension of previous/existing mesh
   int old = m->getMeshStatus(false);
 
+  // allow the user to interrupt meshing (until the end of this function, or an
+  // exception)
+  struct interruptible {
+    interruptible() { Msg::SetInterruptible(true); }
+    ~interruptible() { Msg::SetInterruptible(false); }
+  } interruptibleScope;
+
   // 1D mesh
   if(ask == 1 || (ask > 1 && old < 1)) {
     std::for_each(m->firstRegion(), m->lastRegion(), deMeshGRegion());
@@ -1510,7 +1518,21 @@ void GenerateMesh(GModel *m, int ask)
   }
 
   // 3D mesh
-  if(ask == 3) { Mesh3D(m); }
+  if(ask == 3 && !Msg::Interrupted()) { Mesh3D(m); }
+
+  if(Msg::Interrupted()) {
+    // remove everything this run created, which may be incomplete: the mesh of
+    // all dimensions starting from the first one that was (re)meshed
+    int first = (ask == 1 || old < 1) ? 1 : (ask == 2 || old < 2) ? 2 : 3;
+    std::for_each(m->firstRegion(), m->lastRegion(), deMeshGRegion());
+    if(first <= 2) std::for_each(m->firstFace(), m->lastFace(), deMeshGFace());
+    if(first <= 1) std::for_each(m->firstEdge(), m->lastEdge(), deMeshGEdge());
+    m->destroyMeshCaches();
+    Msg::Warning("Meshing interrupted: the %dD mesh was removed", first);
+    if(qqs != nullptr) delete qqs;
+    CTX::instance()->lock = 0;
+    return;
+  }
 
   // Orient the line and surface meshes so that they match the orientation of
   // the geometrical entities and/or the user orientation constraints
