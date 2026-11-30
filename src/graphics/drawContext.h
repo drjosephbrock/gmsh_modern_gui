@@ -145,6 +145,9 @@ public:
               // at the time of the last InitPosition() call
   enum RenderMode { GMSH_RENDER = 1, GMSH_SELECT = 2, GMSH_FEEDBACK = 3 };
   int render_mode; // current rendering mode
+  // pick hidden entities too: box selections keep the surfaces behind others,
+  // and clicks skip the entities that are already selected
+  static bool selectThrough;
 public:
   drawContext(openglWindow *window = nullptr, drawTransform *transform = nullptr);
   ~drawContext();
@@ -233,6 +236,7 @@ public:
               std::vector<GRegion *> &regions,
               std::vector<MElement *> &elements, std::vector<SPoint2> &points,
               std::vector<PView *> &views);
+  void keepVisibleFaces(int x, int y, int w, int h, std::vector<GFace *> &faces);
   void recenterForRotationCenterChange(SPoint3 newRotationCenter);
   int fix2dCoordinates(double *x, double *y);
   void draw3d();

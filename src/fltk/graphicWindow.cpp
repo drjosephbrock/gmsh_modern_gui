@@ -818,6 +818,7 @@ void edit_script(const std::string &fileName)
 static void show_hide_editor_cb(Fl_Widget *w, void *data)
 {
   FlGui::instance()->graph[0]->showHideEditor();
+  drawContext::global()->draw(); // sync the toolbar
 }
 
 static void geometry_edit_cb(Fl_Widget *w, void *data)
@@ -1302,10 +1303,13 @@ static void add_new_surface_volume(int mode)
       else {
         if(!List_Nbr(List1))
           Msg::StatusGl("Select volume boundary\n"
-                        "[Press 'q' to abort]");
+                        "[Ctrl+drag to select in a box, 't' to toggle "
+                        "select through or 'q' to abort]");
         else
           Msg::StatusGl("Select volume boundary\n"
-                        "[Press 'u' to undo last selection or 'q' to abort]");
+                        "[Ctrl+drag to select in a box, 't' to toggle "
+                        "select through, 'u' to undo last selection "
+                        "or 'q' to abort]");
       }
 
       char ib = FlGui::instance()->selectEntity(type);
@@ -1336,10 +1340,19 @@ static void add_new_surface_volume(int mode)
                      "surface/volume creation");
       }
       if(ib == 'l') {
-        int num = (type == ENT_CURVE) ?
-                    FlGui::instance()->selectedEdges[0]->tag() :
-                    FlGui::instance()->selectedFaces[0]->tag();
-        if(selectContour(type, num, List1)) {
+        // a box selection gives several entities: add them until the
+        // boundary is closed
+        int size = (type == ENT_CURVE) ?
+                     FlGui::instance()->selectedEdges.size() :
+                     FlGui::instance()->selectedFaces.size();
+        int num = 0, closed = 0;
+        for(int i = 0; i < size && !closed; i++) {
+          num = (type == ENT_CURVE) ?
+                  FlGui::instance()->selectedEdges[i]->tag() :
+                  FlGui::instance()->selectedFaces[i]->tag();
+          closed = selectContour(type, num, List1);
+        }
+        if(closed) {
           if(type == ENT_CURVE)
             scriptAddCurveLoop(List1, GModel::current()->getFileName(), &num);
           else
@@ -1565,7 +1578,11 @@ static void action_point_line_surface_volume(int action,
       }
     }
 
-    if(dimTags.empty())
+    if(action == 13 && dimTags.empty())
+      Msg::StatusGl("Select surfaces to sew into volumes (Ctrl+drag for a "
+                    "box)\n[Press 'e' to end selection (with no selection: "
+                    "all the surfaces not in a volume) or 'q' to abort]");
+    else if(dimTags.empty())
       Msg::StatusGl("Select %s\n"
                     "[Press 'e' to end selection or 'q' to abort]",
                     str.c_str());
@@ -1658,7 +1675,7 @@ static void action_point_line_surface_volume(int action,
     }
     if(ib == 'i') { Msg::Error("Inverting selection!"); }
     if(ib == 'e') {
-      if(dimTags.size()) {
+      if(dimTags.size() || action == 13) {
         switch(action) {
         case 0:
           scriptTranslate(
@@ -1813,6 +1830,7 @@ static void action_point_line_surface_volume(int action,
             dimTagsSaved.clear();
           }
           break;
+        case 13: scriptSolidify(GModel::current()->getFileName(), dimTags); break;
         default: Msg::Error("Unknown action on selected entities"); break;
         }
         dimTags.clear();
@@ -1821,6 +1839,7 @@ static void action_point_line_surface_volume(int action,
         GModel::current()->setSelection(0);
         if(action <= 6 || action >= 12) SetBoundingBox();
         drawContext::global()->draw();
+        if(action == 13) break; // one-shot
       }
     }
     if(ib == 'q') {
@@ -1831,6 +1850,11 @@ static void action_point_line_surface_volume(int action,
   }
 
   Msg::StatusGl("");
+}
+
+static void geometry_elementary_solidify_cb(Fl_Widget *w, void *data)
+{
+  action_point_line_surface_volume(13, "Surface");
 }
 
 static void geometry_elementary_translate_cb(Fl_Widget *w, void *data)
@@ -3893,7 +3917,14 @@ public:
 
 #if FL_API_VERSION >= 10400
 
+// workbenches (bit masks)
+#define WB_GEOMETRY 1
+#define WB_MESH 2
+#define WB_SOLVER 4
+#define WB_ALL 7
+
 struct toolbarItem {
+  int wb; // workbenches showing the item
   const char *icon; // inner part of the SVG, or a text label
   const char *tooltip;
   Fl_Callback *callback;
@@ -3904,6 +3935,7 @@ struct toolbarItem {
 };
 
 #define TOOLBAR_OPACITY "opacity"
+#define TOOLBAR_SWITCHER "switcher"
 
 static void opacity_cb(Fl_Widget *w, void *data)
 {
@@ -3914,6 +3946,12 @@ static void opacity_cb(Fl_Widget *w, void *data)
 
 static void stop_cb(Fl_Widget *w, void *data) { Msg::Interrupt(); }
 
+static void select_through_cb(Fl_Widget *w, void *data)
+{
+  drawContext::selectThrough = !drawContext::selectThrough;
+  FlGui::instance()->graph[0]->updateToolbar();
+}
+
 // the redraw is usually done by the quick access popup menu
 static void toolbar_toggle_cb(Fl_Widget *w, void *data)
 {
@@ -3921,44 +3959,115 @@ static void toolbar_toggle_cb(Fl_Widget *w, void *data)
   drawContext::global()->draw();
 }
 
+static void show_hide_editor_cb(Fl_Widget *w, void *data);
+// items of the module menus (the tree), see static_modules below
+static void module_cb(Fl_Widget *w, void *data);
+
+// Module menus are given as "base|prefix|prefix...": the items of the module
+// table starting with base + one of the prefixes (all the items under base if
+// there is no prefix), shown without base. A single item is run directly.
 static const toolbarItem toolbar_items[] = {
-  {ICON_OPEN, "Open", file_open_merge_cb, "open"},
-  {ICON_SAVE, "Save mesh", mesh_save_cb, nullptr},
-  {nullptr},
-  {ICON_FIT, "Reset scale and translation (Alt+1)", status_xyz1p_cb, "1:1"},
-  {ICON_ISO, "Set isometric view", status_xyz1p_cb, "iso"},
-  {"X", "Set +X or -X (Shift) view (Alt+x)", status_xyz1p_cb, "x", nullptr,
-   fl_rgb_color(224, 82, 82)},
-  {"Y", "Set +Y or -Y (Shift) view (Alt+y)", status_xyz1p_cb, "y", nullptr,
-   fl_rgb_color(76, 175, 80)},
-  {"Z", "Set +Z or -Z (Shift) view (Alt+z)", status_xyz1p_cb, "z", nullptr,
-   fl_rgb_color(60, 155, 230)},
-  {nullptr},
-  {ICON_POINTS, "Show geometry points (Alt+p)", toolbar_toggle_cb,
-   "geometry_points", [] { return CTX::instance()->geom.points != 0; }},
-  {ICON_CURVES, "Show geometry curves (Alt+l)", toolbar_toggle_cb,
-   "geometry_curves", [] { return CTX::instance()->geom.curves != 0; }},
-  {ICON_SURFACES, "Show geometry surfaces (Alt+s)", toolbar_toggle_cb,
-   "geometry_surfaces", [] { return CTX::instance()->geom.surfaces != 0; }},
-  {TOOLBAR_OPACITY, "Opacity of geometry surfaces", opacity_cb},
-  {nullptr},
-  {ICON_MESH1D, "Mesh curves (1)", mesh_1d_cb, nullptr},
-  {ICON_MESH2D, "Mesh surfaces (2)", mesh_2d_cb, nullptr},
-  {ICON_MESH3D, "Mesh volumes (3)", mesh_3d_cb, nullptr},
-  {ICON_STOP, "Stop meshing (Escape)", stop_cb, nullptr, nullptr, 0,
+  {WB_ALL, TOOLBAR_SWITCHER, "Workbench (g, m, s)"},
+  {WB_ALL, nullptr},
+  {WB_ALL, ICON_OPEN, "Open", file_open_merge_cb, "open"},
+  {WB_ALL, nullptr},
+  {WB_ALL, ICON_FIT, "Reset scale and translation (Alt+1)", status_xyz1p_cb,
+   "1:1"},
+  {WB_ALL, ICON_ISO, "Set isometric view", status_xyz1p_cb, "iso"},
+  {WB_ALL, "X", "Set +X or -X (Shift) view (Alt+x)", status_xyz1p_cb, "x",
+   nullptr, fl_rgb_color(224, 82, 82)},
+  {WB_ALL, "Y", "Set +Y or -Y (Shift) view (Alt+y)", status_xyz1p_cb, "y",
+   nullptr, fl_rgb_color(76, 175, 80)},
+  {WB_ALL, "Z", "Set +Z or -Z (Shift) view (Alt+z)", status_xyz1p_cb, "z",
+   nullptr, fl_rgb_color(60, 155, 230)},
+  {WB_ALL, nullptr},
+  // Geometry workbench
+  {WB_GEOMETRY, ICON_ADD, "Add points, curves, surfaces or volumes", module_cb,
+   "0Modules/Geometry/Elementary entities/Add/"},
+  {WB_GEOMETRY, ICON_TRANSFORM, "Transform or extrude", module_cb,
+   "0Modules/Geometry/Elementary entities/|Transform/|Extrude/"},
+  {WB_GEOMETRY, ICON_BOOLEAN, "Boolean operations", module_cb,
+   "0Modules/Geometry/Elementary entities/Boolean/"},
+  {WB_GEOMETRY, ICON_FILLET, "Fillet", module_cb,
+   "0Modules/Geometry/Elementary entities/Fillet"},
+  {WB_GEOMETRY, ICON_SOLIDIFY,
+   "Solidify: sew surfaces into volumes (e.g. STEP shells before a fillet)",
+   module_cb, "0Modules/Geometry/Elementary entities/Solidify"},
+  {WB_GEOMETRY, ICON_SPLIT, "Split curve", module_cb,
+   "0Modules/Geometry/Elementary entities/Split curve"},
+  {WB_GEOMETRY, ICON_DELETE, "Delete entities", module_cb,
+   "0Modules/Geometry/Elementary entities/Delete"},
+  {WB_GEOMETRY, ICON_PHYSICAL, "Physical groups", module_cb,
+   "0Modules/Geometry/Physical groups/"},
+  {WB_GEOMETRY, ICON_MORE, "Geometry kernel, coherence, script", module_cb,
+   "0Modules/Geometry/|Elementary entities/Set geometry kernel/|"
+   "Elementary entities/Coherence|Remove last script command"},
+  {WB_GEOMETRY, nullptr},
+  {WB_GEOMETRY, ICON_RELOAD, "Reload script (0)", module_cb,
+   "0Modules/Geometry/Reload script"},
+  {WB_GEOMETRY | WB_MESH, ICON_SCRIPT,
+#if defined(__APPLE__)
+   "Script editor (Cmd+k)",
+#else
+   "Script editor (Ctrl+k)",
+#endif
+   show_hide_editor_cb, nullptr,
+   [] { // (also called while the GUI is created)
+     return FlGui::available() && FlGui::instance()->graph.size() &&
+            FlGui::instance()->graph[0]->isEditorShown();
+   }},
+  // Mesh workbench
+  {WB_MESH, ICON_DEFINE, "Define sizes, transfinite and embedded entities",
+   module_cb, "0Modules/Mesh/Define/"},
+  {WB_MESH, nullptr},
+  {WB_MESH, ICON_MESH1D, "Mesh curves (1)", mesh_1d_cb, nullptr},
+  {WB_MESH, ICON_MESH2D, "Mesh surfaces (2)", mesh_2d_cb, nullptr},
+  {WB_MESH, ICON_MESH3D, "Mesh volumes (3)", mesh_3d_cb, nullptr},
+  {WB_MESH, ICON_STOP, "Stop meshing (Escape)", stop_cb, nullptr, nullptr, 0,
    [] { return Msg::IsInterruptible(); }},
-  {ICON_MESH_EDGES, "Show surface mesh edges (Alt+Shift+s)", toolbar_toggle_cb,
-   "mesh_surface_edges",
+  {WB_MESH, nullptr},
+  {WB_MESH, ICON_OPTIMIZE, "Optimize, smooth, recombine or refine", module_cb,
+   "0Modules/Mesh/|Optimize 3D|Smooth 2D|Recombine 2D|Reclassify 2D|"
+   "Refine by splitting|Experimental/"},
+  {WB_MESH, ICON_ORDER, "Element order", module_cb,
+   "0Modules/Mesh/|Set order|High-order tools"},
+  {WB_MESH, ICON_PARTITION, "Partition", module_cb,
+   "0Modules/Mesh/|Partition|Unpartition"},
+  {WB_MESH, ICON_MESH_EDIT, "Reverse or delete mesh entities", module_cb,
+   "0Modules/Mesh/|Reverse/|Delete/"},
+  {WB_MESH, ICON_INSPECT, "Inspect elements", module_cb,
+   "0Modules/Mesh/Inspect"},
+  {WB_MESH, ICON_SAVE, "Save mesh", mesh_save_cb, nullptr},
+  {WB_GEOMETRY | WB_MESH, nullptr},
+  // display
+  {WB_GEOMETRY | WB_MESH, ICON_POINTS, "Show geometry points (Alt+p)",
+   toolbar_toggle_cb, "geometry_points",
+   [] { return CTX::instance()->geom.points != 0; }},
+  {WB_GEOMETRY | WB_MESH, ICON_CURVES, "Show geometry curves (Alt+l)",
+   toolbar_toggle_cb, "geometry_curves",
+   [] { return CTX::instance()->geom.curves != 0; }},
+  {WB_GEOMETRY | WB_MESH, ICON_SURFACES, "Show geometry surfaces (Alt+s)",
+   toolbar_toggle_cb, "geometry_surfaces",
+   [] { return CTX::instance()->geom.surfaces != 0; }},
+  {WB_GEOMETRY | WB_MESH, TOOLBAR_OPACITY, "Opacity of geometry surfaces",
+   opacity_cb},
+  {WB_GEOMETRY | WB_MESH, ICON_SELECT_THROUGH,
+   "Select through: pick hidden entities too (t)", select_through_cb, nullptr,
+   [] { return drawContext::selectThrough; }},
+  {WB_MESH, ICON_MESH_EDGES, "Show surface mesh edges (Alt+Shift+s)",
+   toolbar_toggle_cb, "mesh_surface_edges",
    [] { return CTX::instance()->mesh.surfaceEdges != 0; }},
-  {ICON_MESH_FACES, "Show surface mesh faces (Alt+Shift+d)", toolbar_toggle_cb,
-   "mesh_surface_faces",
+  {WB_MESH, ICON_MESH_FACES, "Show surface mesh faces (Alt+Shift+d)",
+   toolbar_toggle_cb, "mesh_surface_faces",
    [] { return CTX::instance()->mesh.surfaceFaces != 0; }},
-  {nullptr},
-  {ICON_CLIP, "Clipping", clip_cb, nullptr},
-  {ICON_VISIBILITY, "Visibility", visibility_cb, nullptr},
-  {ICON_STATISTICS, "Statistics", statistics_cb, nullptr},
-  {ICON_OPTIONS, "Options", general_options_cb, nullptr},
+  {WB_ALL, nullptr},
+  {WB_ALL, ICON_CLIP, "Clipping", clip_cb, nullptr},
+  {WB_ALL, ICON_VISIBILITY, "Visibility", visibility_cb, nullptr},
+  {WB_ALL, ICON_STATISTICS, "Statistics", statistics_cb, nullptr},
+  {WB_ALL, ICON_OPTIONS, "Options", general_options_cb, nullptr},
 };
+
+static int current_workbench = WB_GEOMETRY;
 
 static Fl_Color toolbarColor()
 {
@@ -4045,6 +4154,13 @@ public:
       fl_rounded_rectf(x(), y(), w(), h(), 5);
     }
     draw_label();
+    if(_item.callback == module_cb &&
+       (strchr(_item.data, '|') || _item.data[strlen(_item.data) - 1] == '/')) {
+      // small arrow for buttons opening a menu
+      fl_color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.6F));
+      int xa = x() + w() - 7, ya = y() + h() - 6;
+      fl_polygon(xa - 3, ya - 2, xa + 3, ya - 2, xa, ya + 1);
+    }
   }
 };
 
@@ -4082,28 +4198,119 @@ public:
   }
 };
 
+static const char *workbenchName(int wb)
+{
+  return wb == WB_MESH ? "MESH" : wb == WB_SOLVER ? "SOLVER" : "GEOMETRY";
+}
+
+static void workbench_cb(Fl_Widget *w, void *data)
+{
+  FlGui::instance()->graph[0]->setWorkbench((int)(intptr_t)data);
+}
+
+// Name of the current workbench; click to choose another one
+class workbenchSwitcher : public Fl_Button {
+public:
+  workbenchSwitcher(int x, int y, int w, int h, const toolbarItem &item)
+    : Fl_Button(x, y, w, h)
+  {
+    tooltip(item.tooltip);
+    clear_visible_focus();
+    labelfont(FL_HELVETICA_BOLD);
+    labelsize(FL_NORMAL_SIZE + 3);
+    sync();
+  }
+  void sync() { label(workbenchName(current_workbench)); }
+  int handle(int event)
+  {
+    if(event == FL_ENTER || event == FL_LEAVE) redraw();
+    if(event == FL_PUSH) {
+      static Fl_Menu_Item menu[] = {
+        {"Geometry", 'g', workbench_cb, (void *)WB_GEOMETRY, FL_MENU_RADIO},
+        {"Mesh", 'm', workbench_cb, (void *)WB_MESH, FL_MENU_RADIO},
+        {"Solver", 's', workbench_cb, (void *)WB_SOLVER, FL_MENU_RADIO},
+        {nullptr}};
+      for(int i = 0; i < 3; i++) {
+        if(menu[i].argument() == current_workbench)
+          menu[i].set();
+        else
+          menu[i].clear();
+      }
+      const Fl_Menu_Item *m = menu->popup(x(), y() + h());
+      if(m) m->do_callback(this);
+      redraw();
+      return 1;
+    }
+    return Fl_Button::handle(event);
+  }
+  void draw()
+  {
+    fl_color(toolbarColor());
+    fl_rectf(x(), y(), w(), h());
+    if(Fl::belowmouse() == this) {
+      fl_color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.15F));
+      fl_rounded_rectf(x(), y(), w(), h(), 5);
+    }
+    fl_font(labelfont(), labelsize());
+    fl_color(FL_FOREGROUND_COLOR);
+    fl_draw(label(), x() + 8, y(), w() - 24, h(), FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+    fl_color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND_COLOR, 0.6F));
+    int xa = x() + w() - 12, ya = y() + h() / 2;
+    fl_polygon(xa - 4, ya - 2, xa + 4, ya - 2, xa, ya + 3);
+  }
+};
+
 class toolbarGroup : public Fl_Group {
 public:
   toolbarGroup(int x, int y, int w, int h) : Fl_Group(x, y, w, h)
   {
     resizable(nullptr);
     const int m = 4, s = h - 2 * m;
-    int xx = x + 2 * m;
     for(const toolbarItem &item : toolbar_items) {
-      if(item.icon && !strcmp(item.icon, TOOLBAR_OPACITY)) {
-        new toolbarSlider(xx + m, y + m, 2 * s, s, item);
-        xx += 2 * s + 2 * m + 2;
+      Fl_Widget *wid = nullptr;
+      if(!item.icon) {}
+      else if(!strcmp(item.icon, TOOLBAR_SWITCHER))
+        wid = new workbenchSwitcher(x, y + m, 10 * FL_NORMAL_SIZE, s, item);
+      else if(!strcmp(item.icon, TOOLBAR_OPACITY))
+        wid = new toolbarSlider(x, y + m, 2 * s, s, item);
+      else
+        wid = new toolbarButton(x, y + m, s, item);
+      _items.push_back(std::make_pair(&item, wid));
+    }
+    end();
+    layout();
+  }
+  // show the items of the current workbench
+  void layout()
+  {
+    const int m = 4;
+    int xx = x() + 2 * m;
+    bool separator = false; // pending
+    _separators.clear();
+    for(auto &it : _items) {
+      bool show = it.first->wb & current_workbench;
+      if(!it.second) {
+        if(show) separator = true;
+        continue;
       }
-      else if(item.icon) {
-        new toolbarButton(xx, y + m, s, item);
-        xx += s + 2;
+      if(!show) {
+        it.second->hide();
+        continue;
       }
-      else {
+      if(separator && xx > x() + 2 * m) {
         _separators.push_back(xx + m);
         xx += 2 * m + 2;
       }
+      separator = false;
+      bool slider = dynamic_cast<toolbarSlider *>(it.second) != nullptr;
+      if(slider) xx += m;
+      it.second->position(xx, it.second->y());
+      it.second->show();
+      xx += it.second->w() + (slider ? m : 0) + 2;
+      if(workbenchSwitcher *sw = dynamic_cast<workbenchSwitcher *>(it.second))
+        sw->sync();
     }
-    end();
+    redraw();
   }
   void draw()
   {
@@ -4123,6 +4330,7 @@ public:
   }
 
 private:
+  std::vector<std::pair<const toolbarItem *, Fl_Widget *> > _items;
   std::vector<int> _separators;
 };
 
@@ -4530,6 +4738,34 @@ void graphicWindow::setEditorWidth(int width)
   _win->size_range(_minWidth + width, _minHeight);
   _win->redraw();
 }
+
+int graphicWindow::getWorkbench()
+{
+#if FL_API_VERSION >= 10400
+  return current_workbench;
+#else
+  return 0;
+#endif
+}
+
+void graphicWindow::setWorkbench(int wb)
+{
+#if FL_API_VERSION >= 10400
+  if(!_toolbar) return;
+  current_workbench = wb;
+  ((toolbarGroup *)_toolbar)->layout();
+  updateToolbar();
+  // the solver parameters and the post-processing views are in the tree
+  if(!_menuwin) {
+    if(wb == WB_SOLVER)
+      showMenu();
+    else
+      hideMenu();
+  }
+#endif
+}
+
+bool graphicWindow::isEditorShown() { return _editor && _editor->visible(); }
 
 void graphicWindow::setTitle(const std::string &str)
 {
@@ -5098,6 +5334,8 @@ static menuItem static_modules[] = {
    (Fl_Callback *)geometry_elementary_boolean_cb, (void *)"BooleanFragments"},
   {"0Modules/Geometry/Elementary entities/Fillet",
    (Fl_Callback *)geometry_elementary_fillet_cb},
+  {"0Modules/Geometry/Elementary entities/Solidify",
+   (Fl_Callback *)geometry_elementary_solidify_cb},
   {"0Modules/Geometry/Elementary entities/Split curve",
    (Fl_Callback *)geometry_elementary_split_cb, (void *)"Curve"},
   {"0Modules/Geometry/Elementary entities/Delete",
@@ -5195,15 +5433,46 @@ static menuItem static_modules[] = {
 #endif
 };
 
+static void module_cb(Fl_Widget *w, void *data)
+{
+  std::vector<std::string> spec = SplitString((const char *)data, '|');
+  const std::string base = spec[0];
+  if(spec.size() == 1) spec.push_back("");
+  std::vector<const menuItem *> items;
+  for(const menuItem &item : static_modules) {
+    if(item.label.compare(0, base.size(), base)) continue;
+    for(std::size_t i = 1; i < spec.size(); i++) {
+      if(!item.label.compare(base.size(), spec[i].size(), spec[i])) {
+        items.push_back(&item);
+        break;
+      }
+    }
+  }
+  if(items.empty()) return;
+  if(items.size() == 1 && items[0]->label == base) {
+    items[0]->callback(w, items[0]->arg);
+    return;
+  }
+  Fl_Menu_Button menu(0, 0, 0, 0);
+  for(const menuItem *item : items)
+    menu.add(item->label.substr(base.size()).c_str(), 0, item->callback,
+             item->arg);
+  const Fl_Menu_Item *m = menu.menu()->popup(w->x(), w->y() + w->h());
+  if(m) m->do_callback(w);
+}
+
 void onelabGroup::_addGmshMenus()
 {
   _tree->sortorder(FL_TREE_SORT_NONE);
 
-  // add static geometry and mesh module items
+  // add static geometry and mesh module items (with FLTK >= 1.4 they are in
+  // the toolbar of the Geometry and Mesh workbenches)
+#if FL_API_VERSION < 10400
   for(std::size_t i = 0; i < sizeof(static_modules) / sizeof(static_modules[0]);
       i++)
     _addMenu(static_modules[i].label, static_modules[i].callback,
              static_modules[i].arg);
+#endif
 
   // add dynamic solver module items
   for(int i = 0; i < 5; i++) {

@@ -35,6 +35,7 @@
 #include <BRepBuilderAPI_MakeVertex.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepBuilderAPI_NurbsConvert.hxx>
+#include <BRepBuilderAPI_Sewing.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepCheck_Analyzer.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
@@ -100,6 +101,8 @@
 #include <ShapeExtend_WireData.hxx>
 #include <ShapeFix_FixSmallFace.hxx>
 #include <ShapeFix_Shape.hxx>
+#include <ShapeFix_Shell.hxx>
+#include <ShapeFix_Solid.hxx>
 #include <ShapeFix_Wireframe.hxx>
 #include <Standard_Version.hxx>
 #include <TColStd_Array1OfInteger.hxx>
@@ -6277,6 +6280,135 @@ bool OCC_Internals::convertToNURBS(
     _bind(res, dim, tag, true);
   }
 
+  return true;
+}
+
+// Sew surfaces into shells and turn the closed ones into volumes (like the
+// "convert to solid" of CAD programs), e.g. for STEP files that only contain
+// shells. The surfaces are replaced by the new volumes.
+bool OCC_Internals::solidify(const std::vector<std::pair<int, int>> &inDimTags,
+                             std::vector<std::pair<int, int>> &outDimTags)
+{
+  // the surfaces that already bound a volume are left alone
+  TopTools_IndexedMapOfShape inSolids;
+  TopTools_DataMapIteratorOfDataMapOfIntegerShape exp3(_tagSolid);
+  for(; exp3.More(); exp3.Next())
+    TopExp::MapShapes(exp3.Value(), TopAbs_FACE, inSolids);
+  std::vector<int> tags;
+  if(inDimTags.empty()) { // all the surfaces not bounding a volume
+    TopTools_DataMapIteratorOfDataMapOfIntegerShape exp2(_tagFace);
+    for(; exp2.More(); exp2.Next())
+      if(!inSolids.Contains(exp2.Value())) tags.push_back(exp2.Key());
+    std::sort(tags.begin(), tags.end());
+  }
+  for(auto &dt : inDimTags) {
+    if(dt.first != 2) continue;
+    if(!_tagFace.IsBound(dt.second)) {
+      Msg::Error("Unknown OpenCASCADE surface with tag %d", dt.second);
+      return false;
+    }
+    if(inSolids.Contains(_tagFace.Find(dt.second)))
+      Msg::Warning("Surface %d already bounds a volume", dt.second);
+    else
+      tags.push_back(dt.second);
+  }
+  if(tags.empty()) {
+    Msg::Warning("No surfaces to solidify");
+    return false;
+  }
+
+  Bnd_Box box;
+  for(int t : tags) BRepBndLib::Add(_tagFace.Find(t), box);
+  double size = box.IsVoid() ? 1. : std::sqrt(box.SquareExtent());
+
+  // sew with an increasing tolerance until all the shells are closed (the gaps
+  // between the surfaces of STEP files are usually much smaller than 1e-4 of
+  // the model size)
+  BRep_Builder b;
+  TopoDS_Compound result;
+  int nSolids = 0, nOpen = 0;
+  try {
+    for(double rel : {1e-7, 1e-6, 1e-5, 1e-4}) {
+      double tol = std::max(rel * size, CTX::instance()->geom.tolerance);
+      BRepBuilderAPI_Sewing sew(tol);
+      for(int t : tags) sew.Add(_tagFace.Find(t));
+      sew.Perform();
+      TopoDS_Shape sewn = sew.SewedShape();
+      TopoDS_Compound c;
+      b.MakeCompound(c);
+      int ns = 0, no = 0;
+      for(TopExp_Explorer e(sewn, TopAbs_SHELL); e.More(); e.Next()) {
+        TopoDS_Shell shell = TopoDS::Shell(e.Current());
+        if(!BRep_Tool::IsClosed(shell)) {
+          b.Add(c, shell);
+          no++;
+          continue;
+        }
+        ShapeFix_Shell fixShell(shell); // consistent face orientations
+        fixShell.Perform();
+        BRepBuilderAPI_MakeSolid ms(fixShell.Shell());
+        if(!ms.IsDone()) {
+          b.Add(c, shell);
+          no++;
+          continue;
+        }
+        ShapeFix_Solid fixSolid(ms.Solid());
+        fixSolid.Perform();
+        for(TopExp_Explorer e2(fixSolid.Solid(), TopAbs_SOLID); e2.More();
+            e2.Next()) {
+          TopoDS_Solid solid = TopoDS::Solid(e2.Current());
+          BRepLib::OrientClosedSolid(solid); // outward normals
+          b.Add(c, solid);
+          ns++;
+        }
+      }
+      // faces that could not be sewn to anything
+      for(TopExp_Explorer e(sewn, TopAbs_FACE, TopAbs_SHELL); e.More();
+          e.Next()) {
+        b.Add(c, e.Current());
+        no++;
+      }
+      Msg::Debug("Sewing tolerance %g: %d volume(s), %d open shell(s)", tol, ns,
+                 no);
+      if(ns > nSolids || result.IsNull()) {
+        result = c;
+        nSolids = ns;
+        nOpen = no;
+      }
+      if(ns && !no) break;
+    }
+  } catch(Standard_Failure &err) {
+    Msg::Error("OpenCASCADE exception %s", err.GetMessageString());
+    return false;
+  }
+  if(!nSolids) {
+    Msg::Warning("Could not make a volume: the surfaces do not form a closed "
+                 "shell (%d open shell(s) or free surface(s))", nOpen);
+    return false;
+  }
+
+  // replace the surfaces (and the surface loops using them) by the volumes
+  TopTools_IndexedMapOfShape faces;
+  for(int t : tags) faces.Add(_tagFace.Find(t));
+  std::vector<std::pair<TopoDS_Shape, int>> shells;
+  TopTools_DataMapIteratorOfDataMapOfIntegerShape exp1(_tagShell);
+  for(; exp1.More(); exp1.Next()) {
+    for(TopExp_Explorer e(exp1.Value(), TopAbs_FACE); e.More(); e.Next()) {
+      if(faces.Contains(e.Current())) {
+        shells.push_back(std::make_pair(exp1.Value(), exp1.Key()));
+        break;
+      }
+    }
+  }
+  for(auto &sh : shells) _unbind(TopoDS::Shell(sh.first), sh.second, false);
+  for(int t : tags) {
+    TopoDS_Face face = TopoDS::Face(_tagFace.Find(t)); // copy: unbound below
+    _unbind(face, t, true);
+  }
+  _multiBind(result, -1, outDimTags, true, true);
+  Msg::Info("Solidify: %d volume(s) from %d surface(s)%s", nSolids,
+            (int)tags.size(),
+            nOpen ? " (some surfaces could not be closed)" : "");
   return true;
 }
 

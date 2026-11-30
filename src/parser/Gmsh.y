@@ -209,7 +209,7 @@ struct doubleXstring{
 %token tRotate tTranslate tSymmetry tDilate tExtrude tLevelset tAffine tClosest
 %token tBooleanUnion tBooleanIntersection tBooleanDifference tBooleanSection
 %token tBooleanFragments tThickSolid
-%token tRecombine tSmoother tSplit tDelete tCoherence tHealShapes
+%token tRecombine tSmoother tSplit tDelete tCoherence tHealShapes tSolidify
 %token tIntersect tMeshAlgorithm tReverseMesh tMeshSize tMeshSizeFromBoundary
 %token tLayers tScaleLast tHole tAlias tAliasWithOptions tCopyOptions
 %token tQuadTriAddVerts tQuadTriNoNewVerts
@@ -5309,6 +5309,28 @@ Coherence :
       else {
         yymsg(0, "HealShapes only available with OpenCASCADE geometry kernel");
       }
+    }
+  | tSolidify tEND
+    {
+      if(gmsh_yyfactory == "OpenCASCADE" && GModel::current()->getOCCInternals()) {
+        std::vector<std::pair<int, int> > in, out;
+        GModel::current()->getOCCInternals()->solidify(in, out);
+      }
+      else {
+        yymsg(0, "Solidify only available with OpenCASCADE geometry kernel");
+      }
+    }
+  | tSolidify '{' ListOfShapes '}'
+    {
+      if(gmsh_yyfactory == "OpenCASCADE" && GModel::current()->getOCCInternals()) {
+        std::vector<std::pair<int, int> > in, out;
+        ListOfShapes2VectorOfPairs($3, in);
+        GModel::current()->getOCCInternals()->solidify(in, out);
+      }
+      else {
+        yymsg(0, "Solidify only available with OpenCASCADE geometry kernel");
+      }
+      List_Delete($3);
     }
 ;
 

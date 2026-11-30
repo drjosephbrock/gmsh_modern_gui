@@ -24,6 +24,7 @@
 #include <BRepTools.hxx>
 #include <BRep_Builder.hxx>
 #include <Bnd_Box.hxx>
+#include <GeomAdaptor_Surface.hxx>
 #include <Geom_BSplineSurface.hxx>
 #include <Geom_BezierSurface.hxx>
 #include <Geom_ConicalSurface.hxx>
@@ -160,6 +161,9 @@ void OCCFace::_setup()
              l_edges.size(), _umin, _umax, _vmin, _vmax);
 
   _occface = BRep_Tool::Surface(_s);
+  _geomType = _computeGeomType();
+  _cached = (_occface->DynamicType() == STANDARD_TYPE(Geom_BSplineSurface) ||
+             _occface->DynamicType() == STANDARD_TYPE(Geom_BezierSurface));
 
   // init projector, with little tolerance to converge on the borders of the
   // surface
@@ -244,12 +248,38 @@ Range<double> OCCFace::parBounds(int i) const
   return Range<double>(_vmin, _vmax);
 }
 
+// Evaluating a B-spline surface with Geom_Surface is slow (the work arrays are
+// reset at each call); GeomAdaptor_Surface caches the polynomial of the current
+// span, but the cache is not thread-safe: use one per thread
+static const Adaptor3d_Surface &cachedSurface(const Handle(Geom_Surface) &s)
+{
+  struct cache {
+    Handle(Geom_Surface) surface;
+    GeomAdaptor_Surface adaptor;
+  };
+  thread_local cache c;
+  if(c.surface != s) {
+    c.surface = s;
+    c.adaptor.Load(s);
+  }
+  return c.adaptor;
+}
+
+static void evalD1(const Handle(Geom_Surface) &s, bool cached, double u,
+                   double v, gp_Pnt &p, gp_Vec &du, gp_Vec &dv)
+{
+  if(cached)
+    cachedSurface(s).D1(u, v, p, du, dv);
+  else
+    s->D1(u, v, p, du, dv);
+}
+
 SVector3 OCCFace::normal(const SPoint2 &param) const
 {
   gp_Pnt pnt;
   gp_Vec du, dv;
 
-  _occface->D1(param.x(), param.y(), pnt, du, dv);
+  evalD1(_occface, _cached, param.x(), param.y(), pnt, du, dv);
 
   SVector3 t1(du.X(), du.Y(), du.Z());
   SVector3 t2(dv.X(), dv.Y(), dv.Z());
@@ -263,7 +293,7 @@ std::pair<SVector3, SVector3> OCCFace::firstDer(const SPoint2 &param) const
 {
   gp_Pnt pnt;
   gp_Vec du, dv;
-  _occface->D1(param.x(), param.y(), pnt, du, dv);
+  evalD1(_occface, _cached, param.x(), param.y(), pnt, du, dv);
   return std::make_pair(SVector3(du.X(), du.Y(), du.Z()),
                         SVector3(dv.X(), dv.Y(), dv.Z()));
 }
@@ -273,7 +303,10 @@ void OCCFace::secondDer(const SPoint2 &param, SVector3 &dudu, SVector3 &dvdv,
 {
   gp_Pnt pnt;
   gp_Vec du, dv, duu, dvv, duv;
-  _occface->D2(param.x(), param.y(), pnt, du, dv, duu, dvv, duv);
+  if(_cached)
+    cachedSurface(_occface).D2(param.x(), param.y(), pnt, du, dv, duu, dvv, duv);
+  else
+    _occface->D2(param.x(), param.y(), pnt, du, dv, duu, dvv, duv);
 
   dudu = SVector3(duu.X(), duu.Y(), duu.Z());
   dvdv = SVector3(dvv.X(), dvv.Y(), dvv.Z());
@@ -283,7 +316,8 @@ void OCCFace::secondDer(const SPoint2 &param, SVector3 &dudu, SVector3 &dvdv,
 GPoint OCCFace::point(double par1, double par2) const
 {
   double pp[2] = {par1, par2};
-  gp_Pnt val = _occface->Value(par1, par2);
+  gp_Pnt val = _cached ? cachedSurface(_occface).Value(par1, par2) :
+                         _occface->Value(par1, par2);
   return GPoint(val.X(), val.Y(), val.Z(), this, pp);
 }
 
@@ -339,7 +373,7 @@ SPoint2 OCCFace::parFromPoint(const SPoint3 &qp, bool onSurface,
     return GFace::parFromPoint(qp, true, true);
 }
 
-GEntity::GeomType OCCFace::geomType() const
+GEntity::GeomType OCCFace::_computeGeomType() const
 {
   if(_occface->DynamicType() == STANDARD_TYPE(Geom_Plane))
     return Plane;

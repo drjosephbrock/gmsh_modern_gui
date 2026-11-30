@@ -1176,6 +1176,24 @@ void scriptCoherence(const std::string &fileName)
   }
 }
 
+void scriptSolidify(const std::string &fileName,
+                    const std::vector<std::pair<int, int> > &l)
+{
+  for(auto &lang : CTX::instance()->scriptLang) {
+    std::ostringstream sstream;
+    if(lang == "geo") {
+      if(l.empty())
+        sstream << "Solidify;";
+      else
+        sstream << "Solidify {\n  " << dimTags2String(l, lang) << "\n}";
+    }
+    else {
+      // TODO
+    }
+    scriptAddCommand(sstream.str(), fileName, lang);
+  }
+}
+
 void scriptDeleteEntities(const std::string &fileName,
                           const std::vector<std::pair<int, int> > &l,
                           bool recursive)

@@ -549,6 +549,20 @@ int openglWindow::handle(int event)
   case FL_RELEASE:
     _curr.set(_ctx, Fl::event_x(), Fl::event_y());
     CTX::instance()->drawRotationCenter = 0;
+    // Ctrl+drag: the release ends the selection box (Ctrl+click, click still
+    // works)
+    if(lassoMode && selectionMode && CTX::instance()->mouseSelection &&
+       Fl::event_button() == 1 &&
+       (fabs(_click.win[0] - _curr.win[0]) > 4 ||
+        fabs(_click.win[1] - _curr.win[1]) > 4)) {
+      lassoMode = false;
+      _trySelection = 2;
+      _trySelectionXYWH[0] = (int)(_click.win[0] + _curr.win[0]) / 2;
+      _trySelectionXYWH[1] = (int)(_click.win[1] + _curr.win[1]) / 2;
+      _trySelectionXYWH[2] = (int)fabs(_click.win[0] - _curr.win[0]);
+      _trySelectionXYWH[3] = (int)fabs(_click.win[1] - _curr.win[1]);
+      redraw();
+    }
     if(!lassoMode) {
       CTX::instance()->mesh.draw = 1;
       CTX::instance()->post.draw = 1;

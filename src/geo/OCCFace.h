@@ -21,6 +21,9 @@ class OCCFace : public GFace {
 private:
   TopoDS_Face _s;
   Handle(Geom_Surface) _occface;
+  bool _cached = false; // evaluate through a (per-thread) cache
+  GEntity::GeomType _geomType = Unknown; // computed once
+  GEntity::GeomType _computeGeomType() const;
   const BRepAdaptor_Surface _sf;
   double _umin, _umax, _vmin, _vmax;
   bool _periodic[2];
@@ -46,7 +49,7 @@ public:
   virtual std::pair<SVector3, SVector3> firstDer(const SPoint2 &param) const;
   virtual void secondDer(const SPoint2 &, SVector3 &, SVector3 &,
                          SVector3 &) const;
-  virtual GEntity::GeomType geomType() const;
+  virtual GEntity::GeomType geomType() const { return _geomType; }
   virtual void geomProperties(std::vector<int> &integers,
                               std::vector<double> &reals) const;
   virtual ModelType getNativeType() const { return OpenCascadeModel; }

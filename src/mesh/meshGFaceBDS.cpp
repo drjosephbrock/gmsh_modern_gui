@@ -120,6 +120,16 @@ static double NewGetLc(BDS_Edge *const edge, GFace *const face)
          correctLC_(edge->p1, edge->p2, face);
 }
 
+// same as above, for the edge that would join two points (without creating it)
+static double NewGetLc(BDS_Point *a, BDS_Point *b, GFace *const face)
+{
+  BDS_Point *p1 = (*a < *b) ? a : b, *p2 = (*a < *b) ? b : a;
+  double l = face->geomType() == GEntity::Plane ?
+               computeEdgeLinearLength(p1, p2) :
+               computeEdgeLinearLength(p1, p2, face);
+  return l / correctLC_(p1, p2, face);
+}
+
 // SWAP TESTS i.e. tell if swap should be done
 
 static bool edgeSwapTestAngle(BDS_Edge *e, double min_cos)
@@ -519,10 +529,7 @@ double getMaxLcWhenCollapsingEdge(GFace *gf, BDS_Mesh &m, BDS_Edge *e,
       newP2 = o;
     }
     if(!newP1 || !newP2) break; // error
-    BDS_Edge collapsedEdge = BDS_Edge(newP1, newP2);
-    maxLc = std::max(maxLc, NewGetLc(&collapsedEdge, gf));
-    newP1->del(&collapsedEdge);
-    newP2->del(&collapsedEdge);
+    maxLc = std::max(maxLc, NewGetLc(newP1, newP2, gf));
     ++eit;
   }
 

@@ -144,6 +144,8 @@ void scriptBoolean(const std::string &fileName, const std::string &op,
 void scriptFillet(const std::string &fileName, const std::vector<int> &regions,
                   const std::vector<int> &edges, const std::string &radius);
 void scriptCoherence(const std::string &fileName);
+void scriptSolidify(const std::string &fileName,
+                    const std::vector<std::pair<int, int> > &l);
 void scriptDeleteEntities(const std::string &fileName,
                           const std::vector<std::pair<int, int> > &l,
                           bool recursive);

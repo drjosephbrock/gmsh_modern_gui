@@ -772,6 +772,9 @@ FlGui *FlGui::instance(int argc, char **argv, bool quitShouldExit,
     _instance = new FlGui(argc, argv, quitShouldExit, error_handler);
     // set all options in the new GUI
     InitOptionsGUI(0);
+    // start in the Geometry workbench, which hides the tree (after the options,
+    // as they set the width of the tree)
+    _instance->graph[0]->setWorkbench(1);
     // say welcome!
     Msg::ResetErrorCounter();
     Msg::StatusBar(false, "Gmsh %s", GetGmshVersion());
@@ -875,19 +878,26 @@ int FlGui::testGlobalShortcuts(int event)
     status = 1;
   }
   else if(Fl::test_shortcut('g')) {
-    FlGui::toggleModule("Geometry");
+    graph[0]->setWorkbench(1);
     status = 1;
   }
   else if(Fl::test_shortcut('m')) {
-    FlGui::toggleModule("Mesh");
+    graph[0]->setWorkbench(2);
     status = 1;
   }
   else if(Fl::test_shortcut('s')) {
-    FlGui::toggleModule("Solver");
+    graph[0]->setWorkbench(4);
     status = 1;
   }
   else if(Fl::test_shortcut('p')) {
-    FlGui::toggleModule("Post-processing");
+    graph[0]->setWorkbench(4);
+    status = 1;
+  }
+  else if(Fl::test_shortcut('t')) {
+    drawContext::selectThrough = !drawContext::selectThrough;
+    Msg::StatusBar(false, "Select through %s",
+                   drawContext::selectThrough ? "on" : "off");
+    for(std::size_t i = 0; i < graph.size(); i++) graph[i]->updateToolbar();
     status = 1;
   }
   else if(Fl::test_shortcut('w')) {

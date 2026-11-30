@@ -303,6 +303,7 @@ Show                    return tShow;
 Sin                     return tSin;
 Sinh                    return tSinh;
 Slide                   return tSlide;
+Solidify                return tSolidify;
 Smoother                return tSmoother;
 Sphere                  return tSphere;
 Spline                  return tSpline;

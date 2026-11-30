@@ -3672,6 +3672,14 @@ Apply the shape healing procedure(s), according to
 @code{Geometry.OCCMakeSolids}. Only available with the OpenCASCADE
 geometry kernel.
 
+@item Solidify; | Solidify @{ Surface @{ @var{expression-list-or-all} @}; @dots{} @}
+Sew the given surfaces (all the surfaces not bounding a volume if none
+are given) into shells, with a tolerance increased from 1e-7 to 1e-4
+times the size of the surfaces until the shells are closed, and replace
+the closed shells by volumes with outward normals. This is useful
+e.g. for STEP files that only contain shells, before a @code{Fillet}.
+Only available with the OpenCASCADE geometry kernel.
+
 @item < Recursive > Delete @{ <Physical> Point | Curve | Surface | Volume @{ @var{expression-list-or-all} @}; @dots{} @}
 Delete all elementary entities whose tags are given in
 @var{expression-list-or-all}. If an entity is linked to another entity

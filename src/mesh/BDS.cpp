@@ -501,6 +501,24 @@ BDS_Edge *BDS_Mesh::add_edge(int const p1, int const p2)
   return edges.back();
 }
 
+// same as above, without looking up the points by number
+BDS_Edge *BDS_Mesh::add_edge(BDS_Point *p1, BDS_Point *p2)
+{
+  BDS_Edge *efound = find_edge(p1, p2->iD);
+  if(efound) return efound;
+  edges.push_back(new BDS_Edge(p1, p2));
+  return edges.back();
+}
+
+BDS_Face *BDS_Mesh::add_triangle(BDS_Point *p1, BDS_Point *p2, BDS_Point *p3)
+{
+  BDS_Edge *e1 = add_edge(p1, p2);
+  BDS_Edge *e2 = add_edge(p2, p3);
+  BDS_Edge *e3 = add_edge(p3, p1);
+  if(e1 && e2 && e3) return add_triangle(e1, e2, e3);
+  return nullptr;
+}
+
 BDS_Face *BDS_Mesh::add_triangle(int p1, int p2, int p3)
 {
   BDS_Edge *e1 = add_edge(p1, p2);
@@ -1214,7 +1232,7 @@ bool BDS_Mesh::collapse_edge_parametric(BDS_Edge *e, BDS_Point *p, bool force)
 
   {
     for(int k = 0; k < nt; k++) {
-      BDS_Face *t = add_triangle(pt[0][k]->iD, pt[1][k]->iD, pt[2][k]->iD);
+      BDS_Face *t = add_triangle(pt[0][k], pt[1][k], pt[2][k]);
       t->g = gs[k];
     }
   }

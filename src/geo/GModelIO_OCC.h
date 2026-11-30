@@ -408,6 +408,11 @@ public:
   // convert shapes to NURBS
   bool convertToNURBS(const std::vector<std::pair<int, int> > &dimTags);
 
+  // sew surfaces and make volumes from the closed shells (all the surfaces not
+  // bounding a volume if inDimTags is empty)
+  bool solidify(const std::vector<std::pair<int, int> > &inDimTags,
+                std::vector<std::pair<int, int> > &outDimTags);
+
   // set meshing constraints
   void setMeshSize(int dim, int tag, double size);
 
@@ -850,6 +855,11 @@ public:
   bool convertToNURBS(const std::vector<std::pair<int, int> > &dimTags)
   {
     return _error("convert to NURBS");
+  }
+  bool solidify(const std::vector<std::pair<int, int> > &inDimTags,
+                std::vector<std::pair<int, int> > &outDimTags)
+  {
+    return _error("solidify");
   }
   void setMeshSize(int dim, int tag, double size) {}
   void synchronize(GModel *model) {}

@@ -105,6 +105,10 @@ public:
   void showHideEditor();
   void setEditorWidth(int width);
   bool canCloseEditor();
+  bool isEditorShown();
+  // workbenches: 1 = geometry, 2 = mesh, 4 = solver
+  void setWorkbench(int wb);
+  int getWorkbench();
 };
 
 void file_quit_cb(Fl_Widget *w, void *data);

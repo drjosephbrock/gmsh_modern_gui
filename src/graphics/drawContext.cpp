@@ -4,6 +4,7 @@
 // Please report all issues on https://gitlab.onelab.info/gmsh/gmsh/issues.
 
 #include <string>
+#include <set>
 #include <stdio.h>
 #include "GmshGlobal.h"
 #include "GmshConfig.h"
@@ -33,6 +34,7 @@
 #endif
 
 drawContextGlobal *drawContext::_global = nullptr;
+bool drawContext::selectThrough = false;
 void (*drawContext::drawGeomTransient)(void *) = nullptr;
 
 void drawContext::setDrawGeomTransientFunction(void (*fct)(void *))
@@ -1054,6 +1056,7 @@ bool drawContext::select(int type, bool multiple, bool mesh, bool post, int x,
           Msg::Error("Problem in point selection processing");
           return false;
         }
+        if(!multiple && selectThrough && v->getSelection()) continue;
         vertices.push_back(v);
         if(!multiple) return true;
       } break;
@@ -1063,6 +1066,7 @@ bool drawContext::select(int type, bool multiple, bool mesh, bool post, int x,
           Msg::Error("Problem in line selection processing");
           return false;
         }
+        if(!multiple && selectThrough && e->getSelection()) continue;
         if(hits[i].type2) {
           MElement *ele = getElement(e, hits[i].type2, hits[i].ient2);
           if(ele) elements.push_back(ele);
@@ -1076,6 +1080,7 @@ bool drawContext::select(int type, bool multiple, bool mesh, bool post, int x,
           Msg::Error("Problem in surface selection processing");
           return false;
         }
+        if(!multiple && selectThrough && f->getSelection()) continue;
         if(hits[i].type2) {
           MElement *ele = getElement(f, hits[i].type2, hits[i].ient2);
           if(ele) elements.push_back(ele);
@@ -1089,6 +1094,7 @@ bool drawContext::select(int type, bool multiple, bool mesh, bool post, int x,
           Msg::Error("Problem in volume selection processing");
           return false;
         }
+        if(!multiple && selectThrough && r->getSelection()) continue;
         if(hits[i].type2) {
           MElement *ele = getElement(r, hits[i].type2, hits[i].ient2);
           if(ele) elements.push_back(ele);
@@ -1112,10 +1118,101 @@ bool drawContext::select(int type, bool multiple, bool mesh, bool post, int x,
     }
   }
 
+  if(multiple && !selectThrough && faces.size())
+    keepVisibleFaces(x, y, w, h, faces);
+
   if(vertices.size() || edges.size() || faces.size() || regions.size() ||
      elements.size() || points.size() || views.size())
     return true;
   return false;
+}
+
+// Keep the faces that are front-most in at least one pixel of the box centered
+// on (x, y), by drawing the shaded surfaces with their index as flat color
+void drawContext::keepVisibleFaces(int x, int y, int w, int h,
+                                   std::vector<GFace *> &faces)
+{
+  if(CTX::instance()->geom.surfaceType < 2) return; // nothing hides anything
+  std::vector<GFace *> drawn;
+  for(std::size_t i = 0; i < GModel::list.size(); i++) {
+    GModel *m = GModel::list[i];
+    if(!m->getVisibility() || !isVisible(m)) continue;
+    for(auto it = m->firstFace(); it != m->lastFace(); it++) {
+      GFace *f = *it;
+      if(f->getVisibility() && f->va_geom_triangles &&
+         f->va_geom_triangles->getNumVertices() &&
+         (CTX::instance()->geom.surfaces || f->getSelection()))
+        drawn.push_back(f);
+    }
+  }
+  if(drawn.empty() || drawn.size() >= 0xffffff) return;
+
+  // the box in true pixels (x, y and the viewport are in screen coordinates)
+  GLint vp[4];
+  glGetIntegerv(GL_VIEWPORT, vp);
+  double fact = highResolutionPixelFactor();
+  int x0 = std::max(0, (int)((x - w / 2.) * fact));
+  int x1 = std::min((int)vp[2], (int)((x + w / 2.) * fact) + 1);
+  int y0 = std::max(0, (int)(vp[3] - (y + h / 2.) * fact));
+  int y1 = std::min((int)vp[3], (int)(vp[3] - (y - h / 2.) * fact) + 1);
+  if(x1 <= x0 || y1 <= y0) return;
+
+  glPushAttrib(GL_ALL_ATTRIB_BITS);
+  glPushClientAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
+  glDrawBuffer(GL_BACK); // overwritten by the next redraw
+  glReadBuffer(GL_BACK);
+  glDisable(GL_LIGHTING);
+  glDisable(GL_BLEND);
+  glDisable(GL_DITHER);
+#if defined(GL_MULTISAMPLE)
+  glDisable(GL_MULTISAMPLE); // no blended (i.e. wrong) indices on the edges
+#endif
+  glShadeModel(GL_FLAT);
+  glEnable(GL_DEPTH_TEST);
+  glDepthMask(GL_TRUE);
+  glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+  glClearColor(0.f, 0.f, 0.f, 0.f);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glMatrixMode(GL_PROJECTION);
+  glPushMatrix();
+  glMatrixMode(GL_MODELVIEW);
+  glPushMatrix();
+  initProjection();
+  initPosition(false);
+  for(int i = 0; i < 6; i++)
+    if(CTX::instance()->geom.clip & (1 << i))
+      glEnable((GLenum)(GL_CLIP_PLANE0 + i));
+    else
+      glDisable((GLenum)(GL_CLIP_PLANE0 + i));
+  glDisableClientState(GL_COLOR_ARRAY);
+  glDisableClientState(GL_NORMAL_ARRAY);
+  glEnableClientState(GL_VERTEX_ARRAY);
+  for(std::size_t i = 0; i < drawn.size(); i++) {
+    unsigned int id = i + 1;
+    glColor3ub(id & 0xff, (id >> 8) & 0xff, (id >> 16) & 0xff);
+    VertexArray *va = drawn[i]->va_geom_triangles;
+    glVertexPointer(3, GL_FLOAT, 0, va->getVertexArray());
+    glDrawArrays(GL_TRIANGLES, 0, va->getNumVertices());
+  }
+  std::vector<unsigned char> pix(4 * (x1 - x0) * (y1 - y0));
+  glPixelStorei(GL_PACK_ALIGNMENT, 1);
+  glReadPixels(x0, y0, x1 - x0, y1 - y0, GL_RGBA, GL_UNSIGNED_BYTE, &pix[0]);
+  glMatrixMode(GL_PROJECTION);
+  glPopMatrix();
+  glMatrixMode(GL_MODELVIEW);
+  glPopMatrix();
+  glPopClientAttrib();
+  glPopAttrib();
+
+  std::set<GFace *> visible;
+  for(std::size_t i = 0; i < pix.size(); i += 4) {
+    unsigned int id = pix[i] | (pix[i + 1] << 8) | (pix[i + 2] << 16);
+    if(id && id <= drawn.size()) visible.insert(drawn[id - 1]);
+  }
+  std::vector<GFace *> kept;
+  for(auto f : faces)
+    if(visible.count(f)) kept.push_back(f);
+  faces.swap(kept);
 }
 
 void drawContext::recenterForRotationCenterChange(SPoint3 newRotationCenter)
